@@ -113,7 +113,8 @@ class Connection:
         if self.pg:
             self.raw = pool().getconn()
         else:
-            self.raw = sqlite3.connect(sqlite_path(), timeout=15)
+            # isolation_level=None: we start transactions ourselves, with BEGIN IMMEDIATE (see __enter__).
+            self.raw = sqlite3.connect(sqlite_path(), timeout=15, isolation_level=None)
             self.raw.row_factory = sqlite3.Row
             self.raw.execute("PRAGMA foreign_keys=ON")
         self.closed = False
@@ -138,14 +139,18 @@ class Connection:
         return " FOR UPDATE" if self.pg else ""
 
     def __enter__(self):
+        if not self.pg:
+            # Take the write lock before the first read, so two changes to one balance can't interleave
+            # even across separate processes. (PostgreSQL uses row locks instead: see lock_row.)
+            self.raw.execute("BEGIN IMMEDIATE")
         return self
 
     def __exit__(self, exc_type, *_):
         try:
-            if exc_type is None:
-                self.raw.commit()
+            if self.pg:
+                self.raw.commit() if exc_type is None else self.raw.rollback()
             else:
-                self.raw.rollback()
+                self.raw.execute("COMMIT" if exc_type is None else "ROLLBACK")
         finally:
             self.close()
 
