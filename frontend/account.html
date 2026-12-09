@@ -62,6 +62,9 @@ th,td{padding:10px 8px;border-bottom:1px solid var(--line);text-align:right;whit
 th{color:var(--mute);font-weight:600}
 th:nth-child(-n+2),td:nth-child(-n+2){text-align:left}
 td:nth-child(2){white-space:normal}
+table.msgs td{vertical-align:top}table.msgs td:nth-child(2){min-width:320px}
+footer{border-top:1px solid var(--line);background:#08102a;color:var(--mute);font-size:14px;padding:22px 0}
+footer .wrap{display:flex;flex-wrap:wrap;gap:8px 18px}footer a{color:var(--mute)}
 td small{display:block;color:var(--mute);font-size:12px}
 .empty{text-align:center!important;color:var(--mute);padding:20px}
 .tag{display:inline-block;font-size:12px;border-radius:6px;padding:1px 7px;background:color-mix(in srgb,var(--yellow) 18%,transparent);color:var(--yellow);margin-left:6px}
@@ -88,15 +91,18 @@ dialog h2{margin:0}
       <div class="tabs" id="tabs" role="group" aria-label="Create account or log in"><button type="button" id="tabreg" aria-pressed="true">Create account</button><button type="button" id="tablog" aria-pressed="false">Log in</button></div>
       <div class="panel">
         <form id="f1" novalidate>
-          <div class="fld" data-reg><label for="name">Full name</label><input id="name" autocomplete="name" maxlength="60"></div>
-          <div class="fld" data-reg><label for="email">Email</label><input id="email" type="email" autocomplete="email" maxlength="100"></div>
-          <div class="fld" data-reg><label for="phone">Mobile number</label><div class="prefix"><span>+91</span><input id="phone" type="tel" inputmode="numeric" autocomplete="tel-national" maxlength="10"></div></div>
-          <div class="fld" data-log hidden><label for="ident">Email or mobile number</label><input id="ident" autocomplete="username" maxlength="100"></div>
-          <div class="fld"><label for="pin">6-digit PIN</label><input id="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="current-password"></div>
-          <div class="fld" data-reg><label for="pin2">Repeat PIN</label><input id="pin2" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password"></div>
-          <label class="check" data-reg><input type="checkbox" id="consent"><span>I agree that Dalal Street Live stores my name, email, mobile number and transactions to run my account, and I can ask for them to be deleted.</span></label>
+          <p class="hint" data-show="reset">Enter your email or mobile number and choose a new PIN. We'll send a code to your registered mobile to confirm it's you.</p>
+          <div class="fld" data-show="reg"><label for="name">Full name</label><input id="name" autocomplete="name" maxlength="60"></div>
+          <div class="fld" data-show="reg"><label for="email">Email</label><input id="email" type="email" autocomplete="email" maxlength="100"></div>
+          <div class="fld" data-show="reg"><label for="phone">Mobile number</label><div class="prefix"><span>+91</span><input id="phone" type="tel" inputmode="numeric" autocomplete="tel-national" maxlength="10"></div></div>
+          <div class="fld" data-show="log reset"><label for="ident">Email or mobile number</label><input id="ident" autocomplete="username" maxlength="100"></div>
+          <div class="fld"><label for="pin" id="pinlabel">6-digit PIN</label><input id="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="current-password"></div>
+          <div class="fld" data-show="reg reset"><label for="pin2">Repeat PIN</label><input id="pin2" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password"></div>
+          <p data-show="log" style="margin:-4px 0 0"><a href="#reset" id="forgot" style="color:var(--yellow)">Forgot PIN?</a></p>
+          <label class="check" data-show="reg"><input type="checkbox" id="consent"><span>I agree to the <a href="/terms" target="_blank" style="color:var(--yellow)">Terms of Use</a> and <a href="/privacy" target="_blank" style="color:var(--yellow)">Privacy Policy</a>, and I am 18 or older.</span></label>
           <p class="err" id="e1" role="alert"></p>
           <button class="btn" id="b1">Send code to my mobile</button>
+          <p data-show="reset" style="margin:0;text-align:center"><a href="#login" id="backlogin" style="color:var(--mute)">Back to log in</a></p>
         </form>
         <form id="f2" novalidate hidden>
           <p style="margin:0" id="sentto"></p>
@@ -138,9 +144,13 @@ dialog h2{margin:0}
     <section id="admin" hidden>
       <div class="row spread" style="margin-bottom:10px"><h2 style="margin:0">All customers <span class="tag">Staff</span></h2><a class="btn" href="/api/admin/customers.xlsx" style="display:inline-grid;place-items:center;text-decoration:none">Export all customers (Excel)</a></div>
       <div class="panel scroll" style="padding:6px 12px"><table><thead><tr><th>Customer</th><th>Mobile</th><th>Bank</th><th>Wallet</th><th>Credited</th><th>Debited</th><th>Last log-in</th></tr></thead><tbody id="custs"></tbody></table></div>
+      <h2 style="margin-top:28px">Messages from the contact page <span class="tag">Staff</span></h2>
+      <div class="panel scroll" style="padding:6px 12px"><table class="msgs"><thead><tr><th>Received</th><th>From and message</th><th>About</th><th>Status</th></tr></thead><tbody id="inbox"></tbody></table></div>
     </section>
   </div>
 </div></main>
+
+<footer><div class="wrap"><a href="/privacy">Privacy Policy</a><a href="/terms">Terms of Use</a><a href="/refunds">Refunds</a><a href="/disclaimer">Investment Disclaimer</a><a href="/contact">Contact Us</a></div></footer>
 
 <dialog id="dmoney" aria-labelledby="mt">
   <form id="fm" novalidate>
@@ -185,12 +195,16 @@ let state = null, mode = 'reg', challenge = null, timer = null, filter = 'all', 
 /* ---------- sign-up and log-in ---------- */
 function setMode(m) {
   mode = m;
-  $('atitle').textContent = m === 'reg' ? 'Create account' : 'Log in';
+  $('atitle').textContent = {reg: 'Create account', log: 'Log in', reset: 'Reset your PIN'}[m];
   $('tabreg').setAttribute('aria-pressed', m === 'reg'); $('tablog').setAttribute('aria-pressed', m === 'log');
-  document.querySelectorAll('[data-reg]').forEach(el => el.hidden = m !== 'reg');
-  document.querySelectorAll('[data-log]').forEach(el => el.hidden = m !== 'log');
-  $('e1').textContent = '';
+  document.querySelectorAll('[data-show]').forEach(el => el.hidden = !el.dataset.show.split(' ').includes(m));
+  $('pinlabel').textContent = m === 'reset' ? 'New 6-digit PIN' : '6-digit PIN';
+  $('pin').autocomplete = m === 'log' ? 'current-password' : 'new-password';
+  $('b1').textContent = m === 'reset' ? 'Send code to reset PIN' : 'Send code to my mobile';
+  $('pin').value = $('pin2').value = ''; $('e1').textContent = '';
 }
+$('forgot').onclick = e => { e.preventDefault(); setMode('reset'); $('ident').focus(); };
+$('backlogin').onclick = e => { e.preventDefault(); setMode('log'); $('ident').focus(); };
 function step(n) { $('f1').hidden = n !== 1; $('f2').hidden = n !== 2; $('tabs').hidden = n !== 1; }
 function countdown(expiresIn, resendIn) {
   const exp = Date.now() + expiresIn * 1000, rs = Date.now() + resendIn * 1000;
@@ -208,18 +222,21 @@ $('f1').onsubmit = e => { e.preventDefault(); busy($('b1'), async () => {
   $('e1').textContent = '';
   try {
     let r;
-    if (mode === 'reg') {
-      if ($('pin').value !== $('pin2').value) throw new Error('The two PINs don’t match.');
-      r = await api('/api/auth/register', {name: $('name').value, email: $('email').value, phone: $('phone').value, pin: $('pin').value, consent: $('consent').checked});
-    } else r = await api('/api/auth/login', {id: $('ident').value, pin: $('pin').value});
+    if (mode !== 'log' && $('pin').value !== $('pin2').value) throw new Error('The two PINs don’t match.');
+    if (mode === 'reg') r = await api('/api/auth/register', {name: $('name').value, email: $('email').value, phone: $('phone').value, pin: $('pin').value, consent: $('consent').checked});
+    else if (mode === 'reset') r = await api('/api/auth/forgot', {id: $('ident').value, pin: $('pin').value});
+    else r = await api('/api/auth/login', {id: $('ident').value, pin: $('pin').value});
     challenge = r.challenge;
     $('sentto').textContent = `We sent a 6-digit code to ${r.sent_to}.`;
-    $('devhint').hidden = !r.dev_codes; $('b2').textContent = mode === 'reg' ? 'Verify and create account' : 'Verify and log in';
+    $('devhint').hidden = !r.dev_codes; $('b2').textContent = {reg: 'Verify and create account', log: 'Verify and log in', reset: 'Verify and change PIN'}[mode];
     $('code').value = ''; $('e2').textContent = ''; step(2); countdown(r.expires_in, r.resend_in); $('code').focus();
   } catch (err) { $('e1').textContent = err.message; }
 }); };
 $('f2').onsubmit = e => { e.preventDefault(); busy($('b2'), async () => {
-  try { await api('/api/auth/verify', {challenge, code: $('code').value}); clearInterval(timer); $('pin').value = $('pin2').value = ''; await load(); }
+  try {
+    const v = await api('/api/auth/verify', {challenge, code: $('code').value}); clearInterval(timer); $('pin').value = $('pin2').value = ''; await load();
+    if (v.pin_changed) say('Your PIN has been changed. Any other device that was logged in has been logged out.');
+  }
   catch (err) { $('e2').textContent = err.message; if (/Start again|ended/.test(err.message)) { clearInterval(timer); step(1); $('e1').textContent = err.message; } }
 }); };
 $('resend').onclick = () => busy($('resend'), async () => {
@@ -239,7 +256,7 @@ async function load() {
   if (pay && pay.enabled && pay.test_mode) notes.push('Payments are in Razorpay test mode: no real money moves.');
   if (pay && !pay.enabled) notes.push('Payments are not connected yet: add Razorpay keys to the .env file.');
   $('testbanner').hidden = !notes.length; $('testbanner').textContent = notes.join(' ');
-  if (!u) { setMode(location.hash === '#login' ? 'log' : mode); step(1); return; }
+  if (!u) { setMode({'#login': 'log', '#reset': 'reset'}[location.hash] || mode); step(1); return; }
   $('welcome').textContent = 'Welcome, ' + u.name.split(' ')[0];
   $('chips').innerHTML = [[u.phone + ' verified', 'good'], ['2-step log-in on', 'good'], [u.email, ''], ['Last log-in ' + when(u.last_login), '']].map(([t, c]) => `<span class="chip ${c}">${esc(t)}</span>`).join('');
   $('bal').textContent = money(u.balance); $('tcr').textContent = money(u.credited); $('tdr').textContent = money(u.debited);
@@ -252,8 +269,14 @@ async function load() {
     const c = (await api('/api/admin/customers')).customers;
     $('custs').innerHTML = c.length ? c.map(x => `<tr><td>${esc(x.name)}<small>${esc(x.email)}</small></td><td>${esc(x.phone)}</td><td>${esc(x.bank || '–')}</td><td>${money(x.balance)}</td><td class="cr">${money(x.credited)}</td><td class="dr">${money(x.debited)}</td><td>${when(x.last_login)}</td></tr>`).join('')
       : '<tr><td colspan="7" class="empty">No customers yet.</td></tr>';
+    const m = (await api('/api/admin/messages')).messages;
+    $('inbox').innerHTML = m.length ? m.map(x => `<tr><td>${when(x.at)}<small>${esc(x.ticket)}</small></td>
+      <td><strong>${esc(x.name)}</strong> · <a href="mailto:${esc(x.email)}" style="color:var(--yellow)">${esc(x.email)}</a>${x.phone ? ' · +91 ' + esc(x.phone) : ''}<small style="white-space:pre-wrap;color:var(--ink);font-size:14px;margin-top:4px">${esc(x.body)}</small></td>
+      <td>${esc(x.topic)}</td><td>${x.handled ? '<span class="ok">Handled</span>' : `<button type="button" class="ghost" data-done="${x.id}">Mark handled</button>`}</td></tr>`).join('')
+      : '<tr><td colspan="4" class="empty">No messages yet.</td></tr>';
   }
 }
+$('inbox').onclick = async e => { const id = e.target.closest('[data-done]')?.dataset.done; if (id) { await api(`/api/admin/messages/${id}/handled`, {}); load(); } };
 function drawStatement() {
   document.querySelectorAll('.seg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.f === filter));
   const list = rows.filter(r => filter === 'all' || (filter === 'cr' ? r.credit > 0 : r.debit > 0));
