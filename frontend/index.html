@@ -124,6 +124,15 @@ td small{display:block;color:var(--mute);font-size:13px}
 .stats span{font-size:13px;color:var(--mute)}
 .note{background:var(--bg);border:1px solid var(--line);border-left:3px solid var(--yellow);border-radius:10px;padding:14px 18px;font-size:15px}
 
+a.btn{display:inline-grid;place-items:center;text-decoration:none}
+.acct{min-height:38px;padding:0 16px}
+.join{background:var(--soft);border-top:1px solid var(--line)}
+.join .wrap{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:clamp(20px,4vw,56px);align-items:center}
+@media(max-width:800px){.join .wrap{grid-template-columns:minmax(0,1fr)}}
+.join ul{margin:12px 0 0;padding-left:20px}.join li{margin:4px 0}
+.pays{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px;padding:0;list-style:none}
+.pays li{border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:5px 12px;font-size:14px;font-weight:600}
+.join .btn{min-height:48px;font-size:16px;padding:0 22px}
 footer{background:#08102a;border-top:1px solid var(--line);font-size:14px;color:var(--mute)}
 .fcols{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,2fr);gap:24px}
 @media(max-width:700px){.fcols{grid-template-columns:minmax(0,1fr)}}
@@ -143,6 +152,7 @@ footer{background:#08102a;border-top:1px solid var(--line);font-size:14px;color:
     <span><span class="dot" id="dot"></span><span id="mkt">Checking market…</span></span>
     <span id="clock"></span>
     <span id="upd">Loading prices…</span>
+    <a class="btn acct" id="acct" href="/account">Log in / Sign up</a>
   </div>
 </div></header>
 <div class="tape" aria-label="Ticker tape"><div class="track" id="tape"></div></div>
@@ -209,6 +219,27 @@ footer{background:#08102a;border-top:1px solid var(--line);font-size:14px;color:
       <div class="stats" id="mstats"></div>
       <div class="note" id="mnote">The model is a gradient-boosted classifier trained on 24 technical signals (returns, moving averages, RSI, MACD, volatility). It is retrained each year and tested only on days it has never seen. Daily direction is close to random, so treat its output as a curiosity, not a trading signal. Not investment advice.</div>
     </div>
+  </div>
+</div></section>
+
+<section class="band join" id="join" aria-labelledby="jointitle"><div class="wrap">
+  <div>
+    <h2 id="jointitle">Open your account</h2>
+    <p style="margin:8px 0 0">Your own private dashboard, protected by a PIN and a one-time code sent to your mobile.</p>
+    <ul>
+      <li>Add money to your wallet in seconds</li>
+      <li>Every rupee debited and credited, like a bank statement</li>
+      <li>Download your statement as Excel at any time</li>
+      <li>Withdraw to your linked bank account</li>
+    </ul>
+  </div>
+  <div>
+    <p class="mute" style="margin:0 0 8px;font-size:14px">Pay with</p>
+    <ul class="pays" aria-label="Payment methods">
+      <li>UPI</li><li>Paytm</li><li>PhonePe</li><li>Google Pay</li><li>BHIM</li><li>Net banking</li><li>Cards</li>
+    </ul>
+    <div style="display:flex;flex-wrap:wrap;gap:10px"><a class="btn" href="/account" id="joinbtn">Create free account</a><a class="btn" href="/account#login" style="background:none;color:var(--ink);border:1px solid var(--line)">Log in</a></div>
+    <p class="mute" style="margin:10px 0 0;font-size:13px">Payments are processed securely by Razorpay.</p>
   </div>
 </div></section>
 
@@ -450,6 +481,13 @@ markRange(); loadQuotes(); loadHistory(); loadPrediction();
 setInterval(loadQuotes, 30000);
 setInterval(() => { if (['1D', '5D'].includes(state.range) && state.quotes?.market.open) loadHistory(true); }, 60000);
 }
+</script>
+<script>
+fetch('/api/me', {credentials: 'same-origin'}).then(r => r.json()).then(j => {
+  if (!j.user) return;
+  document.getElementById('acct').textContent = 'My account';
+  document.getElementById('joinbtn').textContent = 'Go to my account';
+}).catch(() => {});
 </script>
 </body>
 </html>

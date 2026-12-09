@@ -239,7 +239,7 @@ async function load() {
   if (pay && pay.enabled && pay.test_mode) notes.push('Payments are in Razorpay test mode: no real money moves.');
   if (pay && !pay.enabled) notes.push('Payments are not connected yet: add Razorpay keys to the .env file.');
   $('testbanner').hidden = !notes.length; $('testbanner').textContent = notes.join(' ');
-  if (!u) { setMode(mode); step(1); return; }
+  if (!u) { setMode(location.hash === '#login' ? 'log' : mode); step(1); return; }
   $('welcome').textContent = 'Welcome, ' + u.name.split(' ')[0];
   $('chips').innerHTML = [[u.phone + ' verified', 'good'], ['2-step log-in on', 'good'], [u.email, ''], ['Last log-in ' + when(u.last_login), '']].map(([t, c]) => `<span class="chip ${c}">${esc(t)}</span>`).join('');
   $('bal').textContent = money(u.balance); $('tcr').textContent = money(u.credited); $('tdr').textContent = money(u.debited);
