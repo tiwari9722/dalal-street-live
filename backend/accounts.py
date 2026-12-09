@@ -280,7 +280,7 @@ def login():
         raise wrong
     now = int(time.time())
     if user["locked_until"] > now:
-        raise Refused(f"Too many wrong PINs. Try again in {(user['locked_until'] - now) // 60 + 1} minutes.", 429)
+        raise Refused(f"Too many wrong PINs. Try again in {-(-(user['locked_until'] - now) // 60)} minutes.", 429)
     if not check_password_hash(user["pin_hash"], pin):
         fails = user["failed_pins"] + 1
         lock = now + LOCK_SECONDS if fails >= PIN_TRIES else 0
@@ -329,15 +329,19 @@ def verify():
         else provider.check(ch["phone"], code)
     con = connect()
     try:
-        with con:
-            if not ok:
-                tries = ch["tries"] + 1
+        if not ok:
+            # Count the wrong try and save it before answering (raising inside "with con" would roll it back).
+            with con:
+                con.execute("UPDATE challenges SET tries=tries+1 WHERE id=?", (ch["id"],))
+                tries = con.execute("SELECT tries FROM challenges WHERE id=?", (ch["id"],)).fetchone()
+                tries = tries["tries"] if tries else OTP_TRIES
                 if tries >= OTP_TRIES:
                     con.execute("DELETE FROM challenges WHERE id=?", (ch["id"],))
-                    raise Refused("Too many wrong codes. Start again.", 410)
-                con.execute("UPDATE challenges SET tries=? WHERE id=?", (tries, ch["id"]))
-                left = OTP_TRIES - tries
-                raise Refused(f"Wrong code. {left} {'try' if left == 1 else 'tries'} left.")
+            if tries >= OTP_TRIES:
+                raise Refused("Too many wrong codes. Start again.", 410)
+            left = OTP_TRIES - tries
+            raise Refused(f"Wrong code. {left} {'try' if left == 1 else 'tries'} left.")
+        with con:
             # Delete first, so the same code can never be used twice.
             if con.execute("DELETE FROM challenges WHERE id=?", (ch["id"],)).rowcount != 1:
                 raise Refused("This code was already used. Start again.", 410)
@@ -524,8 +528,8 @@ def withdraw(user):
 
 # --------------------------------------------------------------------- Excel
 def safe(v):
-    # Stop text from being run as a formula when the file is opened.
-    return "'" + v if isinstance(v, str) and v[:1] in ("=", "+", "-", "@") else v
+    # openpyxl stores text starting with "=" as a formula; keep such text as plain text.
+    return "'" + v if isinstance(v, str) and v.startswith("=") else v
 
 
 def workbook(sheets):
