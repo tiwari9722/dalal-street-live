@@ -33,7 +33,22 @@ Backtest the model from the command line:
 ```powershell
 & $py backend\predict.py                        # NIFTY 50
 & $py backend\predict.py --ticker RELIANCE.NS   # any NSE stock: add .NS (BSE: .BO)
+& $py backend\predict.py --horizon 5            # predict a week ahead instead of the next day
+& $py backend\predict.py --market               # add India VIX, USD/INR and S&P 500 signals
 ```
+
+### What the tests found (NIFTY 50, 2012–2026, walk-forward)
+
+| Setup | Model accuracy | Always guess "up" |
+|---|---|---|
+| Next day, price signals | 54.3% | 53.5% |
+| Next day, + market data | 53.9% | 53.5% |
+| 1 week ahead | 53.3% | 56.9% |
+| 1 month ahead | 54.7% | 61.7% |
+
+Longer horizons and market-wide data did not help. On days when the model is confident
+(P ≥ 0.60) it is right about 59% of the time, but always guessing "up" on those same days
+scores about 57–59%, so the extra edge is only 1–2 points.
 
 ## API
 
