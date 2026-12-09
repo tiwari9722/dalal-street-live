@@ -33,7 +33,8 @@ class ProviderError(Exception):
 def env(name, required=True):
     value = os.environ.get(name, "").strip()
     if required and not value:
-        raise ProviderError(f"Server setting {name} is missing. Add it to the .env file.")
+        raise ProviderError(f"Server setting {name} is missing. Add it to the .env file, or online to the "
+                            "hosting dashboard's environment settings.")
     return value
 
 
