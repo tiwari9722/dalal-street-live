@@ -76,6 +76,15 @@ Set-up: copy `.env.example` to `.env` and fill in the keys (`.env` is never uplo
 | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` | dashboard.razorpay.com → Test mode → API keys (`rzp_test_…`) |
 | `RAZORPAY_WEBHOOK_SECRET` | Razorpay → Webhooks, URL `https://your-site/api/webhooks/razorpay`, events `payment.captured`, `order.paid` (needs a public URL) |
 
+**Security and logs** (`backend/security.py`). Every page gets a strict Content-Security-Policy
+(only this site, Google Fonts and Razorpay; inline scripts allowed by exact hash), no-framing,
+no-sniffing and referrer headers, HSTS in production, and `no-store` on `/api`. Each request is
+logged with an id, time and status; crashes are logged with a traceback and the visitor sees a
+reference number instead of internals. Log-ins, wrong PINs or codes, PIN resets, payments,
+withdrawals and exports go to an audit log (`dsl.audit`). PINs, codes, phone numbers and emails are
+never logged. Logs: console, plus `data/logs/app.log` unless `LOG_TO_FILE=0`. Behind a proxy (Render)
+set `TRUSTED_PROXIES=1` so rate limits use the real visitor address.
+
 **Database.** On your PC customer data is kept in `data/app.db` (SQLite), which is never uploaded
 to GitHub. Online, set `DATABASE_URL` to a PostgreSQL address and the same code uses PostgreSQL
 (tables are created automatically). To move existing local data there once:
