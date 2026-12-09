@@ -206,6 +206,15 @@ def send_code(con, challenge_id, phone):
     con.execute("INSERT INTO otp_sends(phone, ip, at) VALUES(?,?,?)", (phone, ip, now))
     con.execute("UPDATE challenges SET code_hash=?, expires=?, tries=0, resend_after=? WHERE id=?",
                 (code_hash(challenge_id, code) if code else None, now + OTP_TTL, now + RESEND_WAIT, challenge_id))
+    return code
+
+
+def test_mode_code(code):
+    """In local test mode (no SMS service, not production) the page shows the code, since no SMS is sent.
+    Never in production: the console provider refuses to run there, and this checks again."""
+    if code and otp_provider().name == "console" and os.environ.get("APP_ENV") != "production":
+        return {"test_code": code}
+    return {}
 
 
 def start_challenge(purpose, phone, user_id=None, payload=None):
@@ -217,11 +226,11 @@ def start_challenge(purpose, phone, user_id=None, payload=None):
             con.execute("INSERT INTO challenges(id, purpose, phone, user_id, payload, expires, resend_after) "
                         "VALUES(?,?,?,?,?,?,?)", (cid, purpose, phone, user_id, json.dumps(payload) if payload else None,
                                                   now + OTP_TTL, now + RESEND_WAIT))
-            send_code(con, cid, phone)
+            code = send_code(con, cid, phone)
     finally:
         con.close()
     return jsonify({"challenge": cid, "sent_to": mask(phone), "expires_in": OTP_TTL, "resend_in": RESEND_WAIT,
-                    "dev_codes": otp_provider().name == "console"})
+                    "dev_codes": otp_provider().name == "console", **test_mode_code(code)})
 
 
 @bp.post("/api/auth/register")
@@ -307,10 +316,10 @@ def resend():
     try:
         with con:
             con.execute("UPDATE challenges SET sends=sends+1 WHERE id=?", (ch["id"],))
-            send_code(con, ch["id"], ch["phone"])
+            code = send_code(con, ch["id"], ch["phone"])
     finally:
         con.close()
-    return jsonify({"sent_to": mask(ch["phone"]), "expires_in": OTP_TTL, "resend_in": RESEND_WAIT})
+    return jsonify({"sent_to": mask(ch["phone"]), "expires_in": OTP_TTL, "resend_in": RESEND_WAIT, **test_mode_code(code)})
 
 
 @bp.post("/api/auth/verify")

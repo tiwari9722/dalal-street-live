@@ -73,6 +73,8 @@ section{margin-top:28px}
 dialog{border:1px solid var(--line);border-radius:16px;padding:22px clamp(18px,4vw,28px);width:min(480px,calc(100vw - 24px));background:var(--bg);color:var(--ink)}
 dialog::backdrop{background:rgba(3,8,24,.7)}
 dialog h2{margin:0}
+.testsms{display:grid;gap:8px;border:1px dashed var(--yellow);background:color-mix(in srgb,var(--yellow) 10%,transparent);border-radius:12px;padding:12px 14px;font-size:14px}
+.testsms b{font-family:"Red Hat Display",sans-serif;font-size:30px;letter-spacing:.3em;color:var(--yellow)}
 .safe{font-size:14px;border:1px solid color-mix(in srgb,var(--yellow) 40%,transparent);background:color-mix(in srgb,var(--yellow) 10%,transparent);border-radius:10px;padding:10px 12px;margin:0}
 </style>
 </head>
@@ -107,7 +109,10 @@ dialog h2{margin:0}
         </form>
         <form id="f2" novalidate hidden>
           <p style="margin:0" id="sentto"></p>
-          <p class="hint" id="devhint" hidden>Test mode: no SMS is sent. The code is printed in the server window.</p>
+          <div class="testsms" id="devhint" role="status" hidden>
+            <span>Test mode: no SMS service is connected yet, so your code is shown here instead of being sent to your phone.</span>
+            <div class="row spread"><b id="devcode"></b><button type="button" class="ghost" id="usecode">Fill in code</button></div>
+          </div>
           <div class="fld"><label for="code">6-digit code</label><input id="code" class="otp" inputmode="numeric" autocomplete="one-time-code" maxlength="6"></div>
           <div class="row spread"><span class="hint" id="timer"></span><button type="button" class="ghost" id="resend" disabled>Resend code</button></div>
           <p class="err" id="e2" role="alert"></p>
@@ -231,7 +236,7 @@ $('f1').onsubmit = e => { e.preventDefault(); busy($('b1'), async () => {
     else r = await api('/api/auth/login', {id: $('ident').value, pin: $('pin').value});
     challenge = r.challenge;
     $('sentto').textContent = `We sent a 6-digit code to ${r.sent_to}.`;
-    $('devhint').hidden = !r.dev_codes; $('b2').textContent = {reg: 'Verify and create account', log: 'Verify and log in', reset: 'Verify and change PIN'}[mode];
+    showTestCode(r.test_code); $('b2').textContent = {reg: 'Verify and create account', log: 'Verify and log in', reset: 'Verify and change PIN'}[mode];
     $('code').value = ''; $('e2').textContent = ''; step(2); countdown(r.expires_in, r.resend_in); $('code').focus();
   } catch (err) { $('e1').textContent = err.message; }
 }); };
@@ -243,10 +248,12 @@ $('f2').onsubmit = e => { e.preventDefault(); busy($('b2'), async () => {
   catch (err) { $('e2').textContent = err.message; if (/Start again|ended/.test(err.message)) { clearInterval(timer); step(1); $('e1').textContent = err.message; } }
 }); };
 $('resend').onclick = () => busy($('resend'), async () => {
-  try { const r = await api('/api/auth/resend', {challenge}); $('e2').textContent = ''; countdown(r.expires_in, r.resend_in); }
+  try { const r = await api('/api/auth/resend', {challenge}); $('e2').textContent = ''; $('code').value = ''; showTestCode(r.test_code); countdown(r.expires_in, r.resend_in); }
   catch (err) { $('e2').textContent = err.message; }
 });
-$('back').onclick = () => { clearInterval(timer); step(1); };
+function showTestCode(code) { $('devhint').hidden = !code; $('devcode').textContent = code || ''; }
+$('usecode').onclick = () => { $('code').value = $('devcode').textContent; $('b2').focus(); };
+$('back').onclick =() => { clearInterval(timer); step(1); };
 $('logout').onclick = async () => { await api('/api/auth/logout', {}); location.reload(); };
 
 /* ---------- the account ---------- */
@@ -255,7 +262,7 @@ async function load() {
   const u = state.user, pay = state.payments;
   $('signedout').hidden = !!u; $('signedin').hidden = !u; $('logout').hidden = !u;
   const notes = [];
-  if (state.dev_codes) notes.push('SMS is in test mode: codes are printed in the server window.');
+  if (state.dev_codes) notes.push('SMS is in test mode: log-in codes are shown on this page instead of being sent to your phone.');
   if (pay && pay.enabled && pay.test_mode) notes.push('Payments are in Razorpay test mode: no real money moves.');
   if (pay && !pay.enabled) notes.push('Payments are not connected yet: add Razorpay keys to the .env file.');
   $('testbanner').hidden = !notes.length; $('testbanner').textContent = notes.join(' ');
