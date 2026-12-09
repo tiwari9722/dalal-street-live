@@ -26,6 +26,8 @@ from flask import Blueprint, abort, jsonify, request, send_file, session
 from werkzeug.security import check_password_hash, generate_password_hash
 
 import db
+import security
+from security import audit
 from providers import ProviderError, Razorpay, new_code, otp_provider, webhook_signature_ok
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -144,8 +146,7 @@ def fmt(paise):
     return "₹" + f"{paise / 100:,.2f}".removesuffix(".00")
 
 
-def client_ip():
-    return request.headers.get("X-Forwarded-For", request.remote_addr or "").split(",")[0].strip()
+client_ip = security.client_ip  # trusts proxy headers only when TRUSTED_PROXIES is set
 
 
 def code_hash(cid, code):

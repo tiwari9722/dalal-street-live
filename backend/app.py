@@ -22,12 +22,15 @@ from flask import Flask, abort, jsonify, request, send_from_directory
 from sklearn.metrics import roc_auc_score
 
 import accounts
+import security
 from predict import build_features, load_prices, make_models
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 FRONTEND = os.path.join(os.path.dirname(BASE), "frontend")
 app = Flask(__name__, static_folder=FRONTEND, static_url_path="/static")
-accounts.init_app(app)  # log-in with SMS OTP, wallet via Razorpay, statements
+accounts.load_env()      # settings from .env, before anything reads them
+security.init_app(app)   # security headers, request logs, error pages
+accounts.init_app(app)   # log-in with SMS OTP, wallet via Razorpay, statements
 import legal  # noqa: E402  (needs settings loaded by accounts.init_app)
 app.register_blueprint(legal.bp)  # /privacy /terms /refunds /disclaimer /contact
 
@@ -206,18 +209,7 @@ def predict():
     return jsonify(cached(f"pred:{t}", 6 * 3600, lambda: run_model(t)))
 
 
-@app.errorhandler(400)
-@app.errorhandler(404)
-@app.errorhandler(422)
-def err(e):
-    return jsonify({"error": e.description}), e.code
-
-
-@app.errorhandler(401)
-@app.errorhandler(403)
-@app.errorhandler(405)
-def err_plain(e):
-    return jsonify({"error": e.description}), e.code
+# Errors: JSON for /api, a friendly page otherwise (see security.py).
 
 
 @app.get("/")
