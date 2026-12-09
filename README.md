@@ -85,6 +85,18 @@ withdrawals and exports go to an audit log (`dsl.audit`). PINs, codes, phone num
 never logged. Logs: console, plus `data/logs/app.log` unless `LOG_TO_FILE=0`. Behind a proxy (Render)
 set `TRUSTED_PROXIES=1` so rate limits use the real visitor address.
 
+**Backups** (`backend/backup.py`). While the site runs it saves a backup of all customer data every
+`BACKUP_EVERY_HOURS` (24) into `data/backups`, keeping the newest `BACKUP_KEEP` (14). Each one is read
+back and checked (all rows present, every statement adds up to its balance) and, with `BACKUP_KEY`
+set, encrypted. Staff can download a fresh backup on the account page. Restore into an empty database:
+
+    python backend/restore_backup.py data/backups/<file>            # --check only verifies
+    python backend/restore_backup.py <file> --to "postgresql://..."
+
+Keep `BACKUP_KEY` in a safe place separate from the backups; without it they can't be restored.
+Online, backups saved on the server's own disk vanish when it restarts, so also use the hosting
+provider's database backups.
+
 **Database.** On your PC customer data is kept in `data/app.db` (SQLite), which is never uploaded
 to GitHub. Online, set `DATABASE_URL` to a PostgreSQL address and the same code uses PostgreSQL
 (tables are created automatically). To move existing local data there once:
