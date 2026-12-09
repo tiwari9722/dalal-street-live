@@ -133,6 +133,8 @@ a.btn{display:inline-grid;place-items:center;text-decoration:none}
 .join .pays{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 20px;padding:0;list-style:none}
 .join .pays li{margin:0;border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:5px 12px;font-size:14px;font-weight:600}
 .join .btn{min-height:48px;font-size:16px;padding:0 22px}
+.flinks{display:flex;flex-wrap:wrap;gap:6px 20px;margin-top:20px;padding-top:16px;border-top:1px solid var(--line)}
+.flinks a{color:var(--mute)}.flinks a:hover{color:var(--ink)}
 footer{background:#08102a;border-top:1px solid var(--line);font-size:14px;color:var(--mute)}
 .fcols{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,2fr);gap:24px}
 @media(max-width:700px){.fcols{grid-template-columns:minmax(0,1fr)}}
@@ -246,7 +248,10 @@ footer{background:#08102a;border-top:1px solid var(--line);font-size:14px;color:
 <footer class="band"><div class="wrap fcols">
   <div><a class="brand" href="#markets" style="font-size:18px">Dalal Street Live</a><p>Indian markets at a glance: indices, heavyweights and an honest model.</p></div>
   <p>Prices from Yahoo Finance and may be delayed by up to 15 minutes. NSE trading hours are 9:15 to 15:30 IST, Monday to Friday; exchange holidays are not shown. Prices refresh every 30 seconds while this page is open.</p>
-</div></footer>
+</div>
+<div class="wrap flinks"><a href="/privacy">Privacy Policy</a><a href="/terms">Terms of Use</a><a href="/refunds">Refunds</a><a href="/disclaimer">Investment Disclaimer</a><a href="/contact">Contact Us</a></div>
+<p class="wrap" style="margin:12px auto 0;font-size:13px">Not investment advice. Investments in the securities market are subject to market risks.</p>
+</footer>
 
 <script>
 {

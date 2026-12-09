@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en-IN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ title }} · Dalal Street Live</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@700;800&family=Red+Hat+Text:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0b1433;--panel:#101b45;--soft:#13205a;--line:#24337a;--ink:#eef1ff;--mute:#9ba7d9;--up:#4fc1c6;--down:#ff6a4d;--yellow:#f7e463;--cobalt:#3b4fd8}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 "Red Hat Text",system-ui,sans-serif}
+h1,h2,.brand{font-family:"Red Hat Display",system-ui,sans-serif;letter-spacing:-.02em}
+h1{font-size:clamp(30px,4vw,44px);font-weight:800;line-height:1.1;margin:0 0 6px}
+h2{font-size:22px;font-weight:800;margin:34px 0 8px}
+a{color:var(--yellow)}
+:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
+button,input,select,textarea{font:inherit;color:inherit}
+.wrap{max-width:1180px;margin:0 auto;padding:0 max(5vw,16px)}
+header{position:sticky;top:0;z-index:20;background:rgba(11,20,51,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+header .wrap{display:flex;gap:12px;align-items:center;justify-content:space-between;min-height:62px}
+.brand{display:flex;align-items:center;gap:10px;font-size:20px;font-weight:800;color:var(--ink);text-decoration:none}
+.brand svg{width:32px;height:32px}
+header nav{display:flex;gap:4px}
+header nav a{color:var(--mute);text-decoration:none;padding:8px 12px;border-radius:8px}
+header nav a:hover{color:var(--ink);background:var(--soft)}
+.layout{display:grid;grid-template-columns:230px minmax(0,1fr);gap:clamp(24px,5vw,64px);padding:clamp(28px,4vw,52px) 0 64px}
+@media(max-width:820px){.layout{grid-template-columns:minmax(0,1fr)}}
+aside ul{list-style:none;margin:0;padding:0;position:sticky;top:84px;display:grid;gap:2px}
+@media(max-width:820px){aside ul{position:static;display:flex;flex-wrap:wrap;gap:6px}}
+aside a{display:block;padding:8px 12px;border-radius:8px;color:var(--mute);text-decoration:none;font-weight:500}
+aside a:hover{background:var(--soft);color:var(--ink)}
+aside a[aria-current=page]{background:var(--cobalt);color:#fff}
+article{max-width:760px}
+article p,article li{color:#d6dcfa}
+article ul{padding-left:22px}
+.meta{color:var(--mute);margin:0}
+.key{background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--yellow);border-radius:10px;padding:14px 18px;margin:22px 0}
+.key p{margin:0}
+mark{background:color-mix(in srgb,var(--yellow) 25%,transparent);color:var(--yellow);border-radius:4px;padding:0 4px}
+.setup{background:color-mix(in srgb,var(--down) 12%,transparent);border:1px solid color-mix(in srgb,var(--down) 45%,transparent);border-radius:10px;padding:12px 16px;font-size:14px;margin:0 0 22px}
+table{border-collapse:collapse;width:100%;font-size:15px;margin:10px 0}
+th,td{border-bottom:1px solid var(--line);padding:9px 8px;text-align:left;vertical-align:top}
+th{color:var(--mute);font-weight:600}
+.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:20px 0}
+@media(max-width:600px){.cards{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 18px}
+.card h3{margin:0 0 4px;font-size:15px;color:var(--mute);font-weight:600}
+form{display:grid;gap:14px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px;margin-top:20px}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+@media(max-width:600px){.two{grid-template-columns:minmax(0,1fr)}}
+.fld{display:grid;gap:6px}.fld label{font-weight:500;font-size:15px}
+.fld input,.fld select,.fld textarea{font-size:16px;min-height:46px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);width:100%}
+.fld textarea{min-height:140px;resize:vertical}
+.hp{position:absolute;left:-9999px}
+.btn{justify-self:start;min-height:46px;padding:0 22px;border:0;border-radius:10px;background:var(--yellow);color:#0b1433;font-weight:700;cursor:pointer}
+.btn:disabled{opacity:.5}
+.msg{margin:0;min-height:1.3em}.msg.err{color:var(--down)}.msg.ok{color:var(--up)}
+footer{border-top:1px solid var(--line);background:#08102a;color:var(--mute);font-size:14px;padding:22px 0}
+footer .wrap{display:flex;flex-wrap:wrap;gap:8px 18px}
+footer a{color:var(--mute)}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <a class="brand" href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#3b4fd8"/><path d="M9 10v13M16 7v18M23 12v9" stroke="#0b1433" stroke-width="2" stroke-linecap="round"/><rect x="6.5" y="13" width="5" height="7" rx="1.2" fill="#ff6a4d"/><rect x="13.5" y="10" width="5" height="10" rx="1.2" fill="#4fc1c6"/><rect x="20.5" y="13.5" width="5" height="5" rx="1.2" fill="#f7e463"/></svg>Dalal Street Live</a>
+  <nav><a href="/">Markets</a><a href="/account">My account</a></nav>
+</div></header>
+
+<div class="wrap layout">
+  <aside><ul>
+    {% for slug, name in pages.items() %}<li><a href="/{{ slug }}"{% if slug == page %} aria-current="page"{% endif %}>{{ name }}</a></li>{% endfor %}
+  </ul></aside>
+
+  <article>
+    {% if missing %}<p class="setup">Before launch: fill in {{ missing|join(', ') }} in the <code>.env</code> file. The highlighted gaps below come from those settings.</p>{% endif %}
+    <h1>{{ title }}</h1>
+    {% if page != 'contact' %}<p class="meta">Effective {{ effective }} · {{ business_name }}</p>{% endif %}
+
+{% if page == 'privacy' %}
+    <div class="key"><p>In short: we collect only what we need to run your account, we never sell your data, payment details stay with Razorpay, and you can ask us to see, correct or delete your data at any time.</p></div>
+
+    <p>This policy explains how {{ business_name }} ("we", "us") handles personal data on the Dalal Street Live website, in line with India's Digital Personal Data Protection Act, 2023 and the Information Technology Act, 2000.</p>
+
+    <h2>What we collect</h2>
+    <table>
+      <thead><tr><th>Data</th><th>Why we need it</th></tr></thead>
+      <tbody>
+        <tr><td>Name, email address and mobile number</td><td>To create your account, send log-in codes and contact you about it</td></tr>
+        <tr><td>Your PIN, stored only as a one-way scrambled code (hash)</td><td>To check it is you when you log in. Nobody, including our staff, can read your PIN</td></tr>
+        <tr><td>Linked bank name, account holder name and the last 4 digits of the account</td><td>To show which account withdrawals go to. We never store full account numbers</td></tr>
+        <tr><td>Wallet transactions: amounts, dates, payment method and reference</td><td>To keep your balance and statement correct, and because the law requires us to keep financial records</td></tr>
+        <tr><td>Log-in times and the internet (IP) address of requests</td><td>To protect accounts from misuse, such as repeated wrong PINs or code requests</td></tr>
+        <tr><td>Messages you send us</td><td>To answer you</td></tr>
+      </tbody>
+    </table>
+    <p>We do <strong>not</strong> collect or store card numbers, CVVs, UPI PINs, UPI IDs or net-banking passwords. Payments are handled entirely by Razorpay. For UPI payments we keep only the name of the app used (for example "PhonePe").</p>
+
+    <h2>Who we share it with</h2>
+    <p>Only with the service providers needed to run the site, each bound to protect it:</p>
+    <ul>
+      <li><strong>Razorpay</strong>: processes payments (your name, email and mobile are passed to its payment window).</li>
+      <li><strong>Our SMS provider</strong> (Twilio or MSG91): receives your mobile number to deliver log-in codes.</li>
+      <li><strong>Our hosting provider</strong>: stores the website and its database.</li>
+    </ul>
+    <p>We share data with government or law-enforcement bodies only when the law requires it. We never sell or rent your data, and we don't use advertising trackers.</p>
+
+    <h2>Cookies</h2>
+    <p>We use one cookie, which keeps you logged in for up to 12 hours. It is essential for the account to work. We use no advertising or analytics cookies.</p>
+
+    <h2>How long we keep it</h2>
+    <p>We keep your account data while your account is open. After you close it, we delete your personal data, except transaction records, which we keep for as long as Indian law requires financial records to be kept, and then delete.</p>
+
+    <h2>Your rights</h2>
+    <p>Under the Digital Personal Data Protection Act, 2023 you can:</p>
+    <ul>
+      <li>ask for a summary of the personal data we hold about you (you can also download your statement from your account at any time);</li>
+      <li>ask us to correct or complete it;</li>
+      <li>withdraw consent and ask us to delete it, subject to the record-keeping rules above;</li>
+      <li>nominate someone to exercise these rights if you die or become unable to;</li>
+      <li>complain to our Grievance Officer, and if you are not satisfied, to the Data Protection Board of India.</li>
+    </ul>
+    <p>To use any of these rights, write to us through the <a href="/contact">contact page</a> (choose "My personal data") or at {{ contact_email }}. We reply within 30 days.</p>
+
+    <h2>Security</h2>
+    <p>Pages are served over an encrypted connection (HTTPS). PINs are stored only as hashes, accounts lock after repeated wrong PINs, and every log-in needs a one-time code sent to your mobile. No system is perfectly secure: if we learn of a breach affecting your data, we will tell you and the Data Protection Board as the law requires.</p>
+
+    <h2>Grievance Officer</h2>
+    <p>{{ grievance_officer }}<br>{{ business_name }}, {{ business_address }}<br>Email: {{ contact_email }} · Phone: {{ contact_phone }}</p>
+
+    <h2>Changes</h2>
+    <p>If we change this policy, we will update the date at the top and, for important changes, tell you by email or on the site before they apply.</p>
+
+{% elif page == 'terms' %}
+    <div class="key"><p>In short: keep your PIN and codes secret, use the site lawfully, and remember that nothing here is investment advice.</p></div>
+
+    <p>These terms are an agreement between you and {{ business_name }} for the use of the Dalal Street Live website and account. By creating an account or using the site, you accept them.</p>
+
+    <h2>1. Who can use it</h2>
+    <p>You must be at least 18 years old, resident in India, and able to enter a binding contract. One person may hold one account, in their own name, with their own mobile number.</p>
+
+    <h2>2. Your account</h2>
+    <ul>
+      <li>Keep your PIN and one-time codes secret. We will never ask for them, by phone, email or message.</li>
+      <li>You are responsible for activity on your account. If you think someone else has used it, reset your PIN immediately and <a href="/contact">contact us</a>.</li>
+      <li>Give accurate details and keep your mobile number current, because log-in codes are sent to it.</li>
+    </ul>
+
+    <h2>3. Market data and forecasts</h2>
+    <p>Prices come from third-party sources and may be delayed by 15 minutes or more. Forecasts are statistical estimates that are often wrong. Read the <a href="/disclaimer">Investment Disclaimer</a>: nothing on this site is investment advice or a recommendation to buy or sell.</p>
+
+    <h2>4. Wallet and payments</h2>
+    <ul>
+      <li>Money is added through Razorpay. A top-up appears in your wallet only after Razorpay confirms the payment.</li>
+      <li>Withdrawals go only to the bank account linked to your account, and are processed as described in the <a href="/refunds">Refund and Cancellation Policy</a>.</li>
+      <li>The wallet balance earns no interest. We may set limits on amounts to prevent misuse.</li>
+    </ul>
+
+    <h2>5. Things you must not do</h2>
+    <p>Do not use the site for anything unlawful, including money laundering or fraud; try to break in, overload or copy the site; use automated tools to collect its data; or impersonate anyone. We may suspend or close accounts that break these terms, after returning any wallet balance to the linked bank account unless the law requires us to hold it.</p>
+
+    <h2>6. Availability</h2>
+    <p>We aim to keep the site running, but we don't promise it will always be available or error-free. We may change or stop features, giving notice where we reasonably can.</p>
+
+    <h2>7. Liability</h2>
+    <p>To the extent the law allows, we are not liable for investment decisions you make, or for losses from delayed or inaccurate market data, or from events outside our control. Nothing in these terms limits liability that cannot be limited under Indian law, or your rights under the Consumer Protection Act, 2019.</p>
+
+    <h2>8. Closing your account</h2>
+    <p>You can ask us to close your account at any time through the <a href="/contact">contact page</a>. We will send any wallet balance to your linked bank account and handle your data as the <a href="/privacy">Privacy Policy</a> describes.</p>
+
+    <h2>9. Law and disputes</h2>
+    <p>These terms are governed by the laws of India. Please contact us first so we can try to resolve any complaint. Disputes that can't be resolved are subject to the courts of {{ jurisdiction_city }}.</p>
+
+    <h2>10. Contact</h2>
+    <p>{{ business_name }}, {{ business_address }} · {{ contact_email }} · {{ contact_phone }}</p>
+
+{% elif page == 'refunds' %}
+    <div class="key"><p>In short: a failed or duplicate payment is returned automatically, and you can withdraw your wallet balance to your own bank account at any time.</p></div>
+
+    <h2>Adding money</h2>
+    <ul>
+      <li><strong>Payment failed but money left your account:</strong> it is returned to the original payment method automatically, usually within 5–7 working days, depending on your bank.</li>
+      <li><strong>Charged twice for one top-up:</strong> <a href="/contact">contact us</a> with the payment reference from your statement. Once verified, we refund the duplicate to the original payment method within 5–7 working days.</li>
+      <li><strong>Payment succeeded but your wallet didn't update:</strong> this usually corrects itself within minutes. If it hasn't after an hour, contact us with the payment reference.</li>
+      <li><strong>Cancelling a top-up:</strong> if you close the payment window before paying, nothing is charged. A completed top-up can't be cancelled, but you can withdraw the amount (below).</li>
+    </ul>
+
+    <h2>Withdrawing your balance</h2>
+    <ul>
+      <li>You can withdraw any part of your wallet balance, from ₹100 upwards, to the bank account linked to your account.</li>
+      <li>A withdrawal shows as "Pending payout" on your statement until it is sent. Payouts are normally processed within 1–3 working days.</li>
+      <li>We send money only to an account in your own name. We may ask you to confirm your identity before large or unusual withdrawals.</li>
+    </ul>
+
+    <h2>Charges</h2>
+    <p>We don't charge for adding or withdrawing money. Your bank may apply its own charges.</p>
+
+    <h2>Questions</h2>
+    <p>Use the <a href="/contact">contact page</a> (choose "Payment or refund") or write to {{ contact_email }}. Please include the reference shown in your statement.</p>
+
+{% elif page == 'disclaimer' %}
+    <div class="key"><p>Dalal Street Live is an information service. It is not registered with SEBI as an Investment Adviser or Research Analyst, and nothing on it is a recommendation to buy, sell or hold any security.</p></div>
+
+    <h2>No investment advice</h2>
+    <p>Prices, charts, statistics and forecasts on this site are for general information and education. They don't consider your financial situation, goals or risk tolerance. Before investing, consult a SEBI-registered Investment Adviser.</p>
+
+    <h2>About the forecasts</h2>
+    <p>The "next-day outlook" comes from a statistical model trained on past prices. Tested honestly on years of data it never saw, it has been right only slightly more often than simply guessing that the market goes up every day. Treat it as an experiment, not a signal. Past performance does not predict future results.</p>
+
+    <h2>Market data</h2>
+    <p>Prices come from third-party sources and may be delayed, incomplete or wrong. Exchange holidays are not shown. Don't rely on this site for prices when trading; use your broker's platform.</p>
+
+    <h2>Investment risk</h2>
+    <p>Investments in the securities market are subject to market risks. Read all related documents carefully before investing. You can lose some or all of the money you invest.</p>
+
+{% elif page == 'contact' %}
+    <p class="meta">We reply to most messages within 2 working days.</p>
+    <div class="cards">
+      <div class="card"><h3>Email</h3>{{ contact_email }}</div>
+      <div class="card"><h3>Phone</h3>{{ contact_phone }}<br><span class="meta">Monday to Friday, 10:00–18:00 IST</span></div>
+      <div class="card"><h3>Address</h3>{{ business_name }}<br>{{ business_address }}</div>
+      <div class="card"><h3>Grievance Officer</h3>{{ grievance_officer }}<br><span class="meta">For complaints about your data or our service</span></div>
+    </div>
+    <p>We will never ask for your PIN, a one-time code, card details or UPI PIN. Never share them with anyone who contacts you claiming to be us.</p>
+
+    <h2>Send us a message</h2>
+    <form id="cf" novalidate>
+      <div class="two">
+        <div class="fld"><label for="cname">Your name</label><input id="cname" autocomplete="name" maxlength="60" required></div>
+        <div class="fld"><label for="cemail">Email</label><input id="cemail" type="email" autocomplete="email" maxlength="100" required></div>
+      </div>
+      <div class="two">
+        <div class="fld"><label for="cphone">Mobile (optional)</label><input id="cphone" type="tel" inputmode="numeric" autocomplete="tel-national" maxlength="10"></div>
+        <div class="fld"><label for="ctopic">About</label><select id="ctopic">{% for t in topics %}<option>{{ t }}</option>{% endfor %}</select></div>
+      </div>
+      <div class="fld"><label for="cmsg">Message</label><textarea id="cmsg" maxlength="3000" required></textarea></div>
+      <div class="hp" aria-hidden="true"><label for="cweb">Leave this empty</label><input id="cweb" tabindex="-1" autocomplete="off"></div>
+      <p class="msg" id="cm" role="status"></p>
+      <button class="btn" id="cb">Send message</button>
+    </form>
+    <script>
+    {
+      const $ = id => document.getElementById(id);
+      $('cf').addEventListener('submit', async e => {
+        e.preventDefault();
+        $('cb').disabled = true; $('cm').className = 'msg'; $('cm').textContent = 'Sending…';
+        try {
+          const r = await fetch('/api/contact', {method: 'POST', credentials: 'same-origin', headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({name: $('cname').value, email: $('cemail').value, phone: $('cphone').value, topic: $('ctopic').value, message: $('cmsg').value, website: $('cweb').value})});
+          const j = await r.json();
+          if (!r.ok) throw new Error(j.error || 'Something went wrong.');
+          $('cf').reset();
+          $('cm').className = 'msg ok'; $('cm').textContent = j.ticket ? `Thank you. Your reference is ${j.ticket}; we'll reply by email.` : 'Thank you.';
+        } catch (err) { $('cm').className = 'msg err'; $('cm').textContent = err.message; }
+        $('cb').disabled = false;
+      });
+    }
+    </script>
+{% endif %}
+  </article>
+</div>
+
+<footer><div class="wrap">
+  <span>© 2026 {{ business_name }}</span>
+  {% for slug, name in pages.items() %}<a href="/{{ slug }}">{{ name }}</a>{% endfor %}
+</div></footer>
+</body>
+</html>

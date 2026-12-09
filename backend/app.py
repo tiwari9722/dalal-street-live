@@ -28,6 +28,8 @@ BASE = os.path.dirname(os.path.abspath(__file__))
 FRONTEND = os.path.join(os.path.dirname(BASE), "frontend")
 app = Flask(__name__, static_folder=FRONTEND, static_url_path="/static")
 accounts.init_app(app)  # log-in with SMS OTP, wallet via Razorpay, statements
+import legal  # noqa: E402  (needs settings loaded by accounts.init_app)
+app.register_blueprint(legal.bp)  # /privacy /terms /refunds /disclaimer /contact
 
 INDICES = [
     ("^NSEI", "NIFTY 50"), ("^BSESN", "SENSEX"), ("^NSEBANK", "NIFTY Bank"),
