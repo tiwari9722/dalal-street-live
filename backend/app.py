@@ -223,6 +223,17 @@ def account_page():
     return send_from_directory(app.static_folder, "account.html")
 
 
+@app.get("/healthz")
+def healthz():
+    """For the hosting provider: 200 when the site and its database answer."""
+    con = accounts.connect()
+    try:
+        con.execute("SELECT 1").fetchone()
+    finally:
+        con.close()
+    return jsonify({"ok": True})
+
+
 @app.get("/favicon.ico")
 def favicon():
     return send_from_directory(app.static_folder, "favicon.svg", mimetype="image/svg+xml", max_age=86400)
