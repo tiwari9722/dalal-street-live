@@ -36,6 +36,11 @@ header.top .wrap{display:flex;flex-wrap:wrap;gap:8px 22px;align-items:center;jus
 .brand{display:flex;align-items:center;gap:10px;font-size:20px;font-weight:800;color:var(--ink);text-decoration:none}
 .brand svg{width:32px;height:32px;flex:none}
 nav.links{display:flex;gap:4px;overflow-x:auto}
+@media(max-width:600px){
+  header.top{position:static}                 /* on phones the tall header scrolls away instead of covering the page */
+  nav.links{flex-wrap:wrap;overflow:visible;margin:0 -8px}
+  nav.links a{padding:8px}
+}
 nav.links a{color:var(--mute);text-decoration:none;padding:8px 12px;border-radius:8px;font-weight:500;white-space:nowrap}
 nav.links a:hover{color:var(--ink);background:var(--soft)}
 .status{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;font-size:14px;color:var(--mute)}
