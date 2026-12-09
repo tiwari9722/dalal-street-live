@@ -76,7 +76,14 @@ Set-up: copy `.env.example` to `.env` and fill in the keys (`.env` is never uplo
 | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` | dashboard.razorpay.com → Test mode → API keys (`rzp_test_…`) |
 | `RAZORPAY_WEBHOOK_SECRET` | Razorpay → Webhooks, URL `https://your-site/api/webhooks/razorpay`, events `payment.captured`, `order.paid` (needs a public URL) |
 
-Customer data is stored in `data/app.db`, which is never uploaded to GitHub. Back it up.
+**Database.** On your PC customer data is kept in `data/app.db` (SQLite), which is never uploaded
+to GitHub. Online, set `DATABASE_URL` to a PostgreSQL address and the same code uses PostgreSQL
+(tables are created automatically). To move existing local data there once:
+
+    python backend/migrate_to_postgres.py "postgresql://user:password@host:5432/dbname"
+
+It refuses to run if the target already has customers, and checks every balance after copying.
+Balance changes are locked in the database, so they stay correct with several servers running.
 
 | Route | Does |
 |---|---|
