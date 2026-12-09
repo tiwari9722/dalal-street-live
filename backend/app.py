@@ -222,6 +222,11 @@ def account_page():
     return send_from_directory(app.static_folder, "account.html")
 
 
+@app.get("/favicon.ico")
+def favicon():
+    return send_from_directory(app.static_folder, "favicon.svg", mimetype="image/svg+xml", max_age=86400)
+
+
 if __name__ == "__main__":
     from waitress import serve
     port = int(os.environ.get("PORT", 5000))
