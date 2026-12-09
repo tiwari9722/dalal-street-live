@@ -40,9 +40,38 @@ MIN_ADD, MAX_ADD = 10_00, 2_00_000_00  # ₹10 to ₹2,00,000, in paise
 NAME_RE = re.compile(r"^[A-Za-z][A-Za-z .'\-]{1,59}$")
 EMAIL_RE = re.compile(r"^[^\s@]{1,64}@[^\s@]+\.[^\s@]{2,}$")
 PHONE_RE = re.compile(r"^[6-9]\d{9}$")
-BANKS = ["State Bank of India", "HDFC Bank", "ICICI Bank", "Axis Bank", "Kotak Mahindra Bank",
-         "Punjab National Bank", "Bank of Baroda", "Canara Bank", "Union Bank of India",
-         "IndusInd Bank", "Yes Bank", "IDFC FIRST Bank", "Other bank"]
+# Banks in India that hold savings accounts, grouped as the RBI classifies them. Banks not listed
+# (regional rural "Gramin" banks, smaller co-operative banks) use "Other bank" and type the name.
+# Paytm Payments Bank is left out: since March 2024 the RBI bars it from taking new credits, so
+# withdrawals to it would fail.
+BANK_GROUPS = {
+    "Public sector banks": [
+        "State Bank of India", "Bank of Baroda", "Bank of India", "Bank of Maharashtra", "Canara Bank",
+        "Central Bank of India", "Indian Bank", "Indian Overseas Bank", "Punjab & Sind Bank",
+        "Punjab National Bank", "UCO Bank", "Union Bank of India"],
+    "Private sector banks": [
+        "Axis Bank", "Bandhan Bank", "City Union Bank", "CSB Bank", "DCB Bank", "Dhanlaxmi Bank", "Federal Bank",
+        "HDFC Bank", "ICICI Bank", "IDBI Bank", "IDFC FIRST Bank", "IndusInd Bank", "Jammu & Kashmir Bank",
+        "Karnataka Bank", "Karur Vysya Bank", "Kotak Mahindra Bank", "Nainital Bank", "RBL Bank",
+        "South Indian Bank", "Tamilnad Mercantile Bank", "Yes Bank"],
+    "Small finance banks": [
+        "AU Small Finance Bank", "Capital Small Finance Bank", "Equitas Small Finance Bank", "ESAF Small Finance Bank",
+        "Jana Small Finance Bank", "North East Small Finance Bank (slice)", "Shivalik Small Finance Bank",
+        "Suryoday Small Finance Bank", "Ujjivan Small Finance Bank", "Unity Small Finance Bank",
+        "Utkarsh Small Finance Bank"],
+    "Payments banks": [
+        "Airtel Payments Bank", "Fino Payments Bank", "India Post Payments Bank", "Jio Payments Bank",
+        "NSDL Payments Bank"],
+    "Foreign banks in India": [
+        "Barclays Bank", "DBS Bank India", "Deutsche Bank", "HSBC", "Standard Chartered Bank"],
+    "Co-operative banks": [
+        "Abhyudaya Co-operative Bank", "Bharat Co-operative Bank (Mumbai)", "Cosmos Co-operative Bank",
+        "Janata Sahakari Bank (Pune)", "Kalupur Commercial Co-operative Bank", "NKGSB Co-operative Bank",
+        "Saraswat Co-operative Bank", "SVC Co-operative Bank", "TJSB Sahakari Bank"],
+    "Not listed": ["Other bank"],
+}
+BANKS = [b for group in BANK_GROUPS.values() for b in group]
+OTHER_BANK_RE = re.compile(r"^[A-Za-z][A-Za-z0-9 .&'()\-]{2,59}$")
 
 _money = threading.Lock()  # one balance change at a time
 
@@ -410,7 +439,7 @@ def me():
         "contact": "+91" + user["phone"], "created": user["created"], "last_login": user["last_login"],
         "balance": user["balance"], "credited": cr, "debited": dr, "is_admin": user["email"] in admins(),
         "bank": {"holder": user["bank_holder"], "bank": user["bank_name"], "last4": user["bank_last4"]} if user["bank_name"] else None,
-    }, "payments": payments_config(), "banks": BANKS})
+    }, "payments": payments_config(), "banks": BANKS, "bank_groups": BANK_GROUPS})
 
 
 @bp.post("/api/bank")
@@ -422,6 +451,12 @@ def set_bank(user):
         raise Refused("Enter the account holder's name using letters only.")
     if bank not in BANKS:
         raise Refused("Choose your bank from the list.")
+    if bank == "Other bank":
+        bank = " ".join(str(d.get("other_bank", "")).split())
+        if not OTHER_BANK_RE.match(bank):
+            raise Refused("Type your bank's name (letters, numbers and . & ' ( ) - only).")
+        if "paytm payments" in bank.lower():
+            raise Refused("Paytm Payments Bank can't receive money since the RBI's 2024 restrictions. Link another bank.")
     if not re.fullmatch(r"\d{4}", last4):
         raise Refused("Enter only the last 4 digits of the account number.")
     con = connect()

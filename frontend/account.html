@@ -175,7 +175,8 @@ dialog h2{margin:0}
     <h2 id="bt">Link a bank account</h2>
     <p class="safe">We only keep the bank's name and the last 4 digits so you can recognise the account. Never type a full account number, card number, UPI PIN or net-banking password here.</p>
     <div class="fld"><label for="holder">Account holder name</label><input id="holder" autocomplete="name" maxlength="60"></div>
-    <div class="fld"><label for="bank">Bank</label><select id="bank"></select></div>
+    <div class="fld"><label for="bank">Bank</label><select id="bank"></select><span class="hint">Tip: with the list open, type the first letters to jump to your bank.</span></div>
+    <div class="fld" id="otherfld" hidden><label for="otherbank">Your bank's name</label><input id="otherbank" maxlength="60" placeholder="e.g. Baroda U.P. Gramin Bank"></div>
     <div class="fld"><label for="last4">Last 4 digits of account number</label><input id="last4" inputmode="numeric" maxlength="4"></div>
     <p class="err" id="eb" role="alert"></p>
     <div class="row" style="justify-content:flex-end"><button type="button" class="ghost" data-close>Cancel</button><button class="btn">Save</button></div>
@@ -272,7 +273,8 @@ async function load() {
   $('bal').textContent = money(u.balance); $('tcr').textContent = money(u.credited); $('tdr').textContent = money(u.debited);
   $('bankline').textContent = u.bank ? `${u.bank.bank} ••••${u.bank.last4} (${u.bank.holder})` : 'No bank linked yet. Link one to withdraw.';
   $('linkbank').textContent = u.bank ? 'Change' : 'Link bank';
-  $('bank').innerHTML = state.banks.map(b => `<option>${esc(b)}</option>`).join('');
+  $('bank').innerHTML = Object.entries(state.bank_groups).map(([g, list]) =>
+    `<optgroup label="${esc(g)}">${list.map(b => `<option>${esc(b)}</option>`).join('')}</optgroup>`).join('');
   rows = (await api('/api/statement')).rows; drawStatement();
   $('admin').hidden = !u.is_admin;
   if (u.is_admin) {
@@ -345,13 +347,18 @@ function say(m, bad) { $('msg').className = bad ? 'err' : 'ok'; $('msg').textCon
 /* ---------- bank ---------- */
 function openBank() {
   const b = state.user.bank;
-  $('holder').value = b ? b.holder : state.user.name; $('bank').value = b ? b.bank : state.banks[0]; $('last4').value = b ? b.last4 : '';
+  const listed = b && state.banks.includes(b.bank);
+  $('holder').value = b ? b.holder : state.user.name; $('last4').value = b ? b.last4 : '';
+  $('bank').value = !b ? state.banks[0] : listed ? b.bank : 'Other bank';
+  $('otherbank').value = b && !listed ? b.bank : '';
+  $('otherfld').hidden = $('bank').value !== 'Other bank';
   $('eb').textContent = ''; openD('dbank'); $('holder').focus();
 }
 $('linkbank').onclick = openBank;
+$('bank').onchange = () => { $('otherfld').hidden = $('bank').value !== 'Other bank'; if (!$('otherfld').hidden) $('otherbank').focus(); };
 $('fb').onsubmit = async e => {
   e.preventDefault();
-  try { await api('/api/bank', {holder: $('holder').value, bank: $('bank').value, last4: $('last4').value}); $('dbank').close(); load(); }
+  try { await api('/api/bank', {holder: $('holder').value, bank: $('bank').value, other_bank: $('otherbank').value, last4: $('last4').value}); $('dbank').close(); load(); }
   catch (err) { $('eb').textContent = err.message; }
 };
 
