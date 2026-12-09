@@ -3,6 +3,8 @@
 Live Indian share market website (NIFTY 50, SENSEX, sector indices, large NSE stocks) with
 interactive charts and a next-day up/down model.
 
+Source: https://github.com/tiwari9722/dalal-street-live
+
 ## Folders
 
 ```
