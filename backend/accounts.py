@@ -446,6 +446,17 @@ def create_order(user):
 
 
 METHODS = {"upi": "UPI", "netbanking": "net banking", "card": "card", "wallet": "wallet", "emi": "EMI"}
+# The part of a UPI ID after "@" tells which app it belongs to. Only the app name is kept, never the UPI ID.
+UPI_APPS = {"paytm": "Paytm", "ptyes": "Paytm", "ptaxis": "Paytm", "pthdfc": "Paytm", "ptsbi": "Paytm",
+            "ybl": "PhonePe", "ibl": "PhonePe", "axl": "PhonePe",
+            "okaxis": "Google Pay", "okhdfcbank": "Google Pay", "okicici": "Google Pay", "oksbi": "Google Pay",
+            "upi": "BHIM", "apl": "Amazon Pay", "yapl": "Amazon Pay", "rapl": "Amazon Pay",
+            "axisb": "CRED", "fam": "FamPay", "waaxis": "WhatsApp", "wahdfcbank": "WhatsApp",
+            "wasbi": "WhatsApp", "waicici": "WhatsApp"}
+
+
+def upi_app(vpa):
+    return UPI_APPS.get(str(vpa or "").rsplit("@", 1)[-1].lower()) if "@" in str(vpa or "") else None
 
 
 def credit_payment(order_id, payment_id, user_id=None):
@@ -464,6 +475,10 @@ def credit_payment(order_id, payment_id, user_id=None):
         return "pending"
     method = METHODS.get(pay.get("method"), pay.get("method") or "payment")
     bank = f" ({pay['bank']})" if pay.get("bank") else ""
+    if pay.get("method") == "upi" and upi_app(pay.get("vpa")):
+        bank = f" ({upi_app(pay.get('vpa'))})"
+    elif pay.get("method") == "wallet" and pay.get("wallet"):
+        bank = f" ({str(pay['wallet']).replace('_', ' ').title()})"
     with _money:
         con = connect()
         try:

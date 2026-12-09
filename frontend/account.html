@@ -273,7 +273,7 @@ function openMoney(m) {
   if (m === 'add' && !state.payments.enabled) { $('msg').className = 'err'; $('msg').textContent = 'Payments are not connected yet. Add the Razorpay keys to the .env file and restart the server.'; return; }
   moneyMode = m;
   $('mt').textContent = m === 'add' ? 'Add money' : 'Withdraw to bank';
-  $('msub').textContent = m === 'add' ? 'You’ll pay securely with Razorpay using UPI, net banking or a card.' : `To ${u.bank.bank} ••••${u.bank.last4}. Wallet balance ${money(u.balance)}.`;
+  $('msub').textContent = m === 'add' ? 'Pay securely with any UPI app (Paytm, PhonePe, Google Pay, BHIM…), net banking, card or wallet, through Razorpay.' : `To ${u.bank.bank} ••••${u.bank.last4}. Wallet balance ${money(u.balance)}.`;
   $('bm').textContent = m === 'add' ? 'Continue to pay' : 'Withdraw';
   $('amt').value = ''; $('em').textContent = ''; openD('dmoney'); $('amt').focus();
 }
@@ -291,6 +291,12 @@ $('fm').onsubmit = e => { e.preventDefault(); busy($('bm'), async () => {
     const rzp = new window.Razorpay({
       key: o.key_id, order_id: o.order_id, amount: o.amount, currency: 'INR', name: 'Dalal Street Live', description: 'Add money to wallet',
       prefill: {name: o.name, email: o.email, contact: o.contact}, theme: {color: '#3b4fd8'},
+      // UPI first (Paytm, PhonePe, Google Pay, BHIM and every other UPI app), then the usual methods.
+      config: {display: {
+        blocks: {upi: {name: 'Pay with any UPI app', instruments: [{method: 'upi'}]}},
+        sequence: ['block.upi'],
+        preferences: {show_default_blocks: true}
+      }},
       handler: async resp => { try { const r = await api('/api/wallet/confirm', resp); say(r.message); } catch (err) { say(err.message, true); } load(); },
       modal: {ondismiss: () => say('Payment cancelled. No money was taken.', true)}
     });
