@@ -21,11 +21,13 @@ import yfinance as yf
 from flask import Flask, abort, jsonify, request, send_from_directory
 from sklearn.metrics import roc_auc_score
 
+import accounts
 from predict import build_features, load_prices, make_models
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 FRONTEND = os.path.join(os.path.dirname(BASE), "frontend")
 app = Flask(__name__, static_folder=FRONTEND, static_url_path="/static")
+accounts.init_app(app)  # log-in with SMS OTP, wallet via Razorpay, statements
 
 INDICES = [
     ("^NSEI", "NIFTY 50"), ("^BSESN", "SENSEX"), ("^NSEBANK", "NIFTY Bank"),
@@ -209,9 +211,21 @@ def err(e):
     return jsonify({"error": e.description}), e.code
 
 
+@app.errorhandler(401)
+@app.errorhandler(403)
+@app.errorhandler(405)
+def err_plain(e):
+    return jsonify({"error": e.description}), e.code
+
+
 @app.get("/")
 def index():
     return send_from_directory(app.static_folder, "index.html")
+
+
+@app.get("/account")
+def account_page():
+    return send_from_directory(app.static_folder, "account.html")
 
 
 if __name__ == "__main__":
