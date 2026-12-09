@@ -88,7 +88,11 @@ CREATE TABLE IF NOT EXISTS users(
   id INTEGER PRIMARY KEY, name TEXT NOT NULL, email TEXT NOT NULL UNIQUE, phone TEXT NOT NULL UNIQUE,
   pin_hash TEXT NOT NULL, created INTEGER NOT NULL, last_login INTEGER,
   failed_pins INTEGER NOT NULL DEFAULT 0, locked_until INTEGER NOT NULL DEFAULT 0,
-  bank_holder TEXT, bank_name TEXT, bank_last4 TEXT, balance INTEGER NOT NULL DEFAULT 0);
+  bank_holder TEXT, bank_name TEXT, bank_last4 TEXT, balance INTEGER NOT NULL DEFAULT 0,
+  session_epoch INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE IF NOT EXISTS messages(
+  id INTEGER PRIMARY KEY, at INTEGER NOT NULL, name TEXT NOT NULL, email TEXT NOT NULL, phone TEXT,
+  topic TEXT NOT NULL, body TEXT NOT NULL, user_id INTEGER, ip TEXT, handled INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS challenges(
   id TEXT PRIMARY KEY, purpose TEXT NOT NULL, phone TEXT NOT NULL, user_id INTEGER, payload TEXT,
   code_hash TEXT, expires INTEGER NOT NULL, tries INTEGER NOT NULL DEFAULT 0,
@@ -117,6 +121,11 @@ def init_db():
     con = connect()
     con.execute("PRAGMA journal_mode=WAL")
     con.executescript(SCHEMA)
+    # Add columns that newer versions need to databases made by older versions.
+    cols = {r["name"] for r in con.execute("PRAGMA table_info(users)")}
+    if "session_epoch" not in cols:
+        con.execute("ALTER TABLE users ADD COLUMN session_epoch INTEGER NOT NULL DEFAULT 0")
+    con.commit()
     con.close()
 
 
@@ -187,7 +196,18 @@ def code_hash(cid, code):
 
 def current_user():
     uid = session.get("uid")
-    return query("SELECT * FROM users WHERE id=?", (uid,), one=True) if uid else None
+    user = query("SELECT * FROM users WHERE id=?", (uid,), one=True) if uid else None
+    # A PIN reset bumps session_epoch, which signs out every device that logged in before it.
+    if user and session.get("epoch", 0) != user["session_epoch"]:
+        session.clear()
+        return None
+    return user
+
+
+def pin_problem(pin):
+    if not re.fullmatch(r"\d{6}", pin) or len(set(pin)) == 1 or pin in "0123456789" or pin in "9876543210":
+        return "Choose a 6-digit PIN that isn't all the same digit or a simple sequence."
+    return None
 
 
 def login_required(fn):
@@ -257,8 +277,8 @@ def register():
         raise Refused("Enter a valid email address.")
     if not PHONE_RE.match(phone):
         raise Refused("Enter a 10-digit Indian mobile number starting with 6, 7, 8 or 9.")
-    if not re.fullmatch(r"\d{6}", pin) or len(set(pin)) == 1 or pin in "0123456789" or pin in "9876543210":
-        raise Refused("Choose a 6-digit PIN that isn't all the same digit or a simple sequence.")
+    if pin_problem(pin):
+        raise Refused(pin_problem(pin))
     if not d.get("consent"):
         raise Refused("Please agree to the terms and privacy notice.")
     if query("SELECT 1 FROM users WHERE email=? OR phone=?", (email, phone), one=True):
@@ -290,6 +310,23 @@ def login():
         con.close()
         raise wrong
     return start_challenge("login", user["phone"], user_id=user["id"])
+
+
+@bp.post("/api/auth/forgot")
+def forgot_pin():
+    """Set a new PIN after proving the mobile number with an OTP."""
+    d = body()
+    ident, pin = str(d.get("id", "")).strip().lower(), str(d.get("pin", ""))
+    digits = re.sub(r"\D", "", ident)
+    user = query("SELECT * FROM users WHERE email=?", (ident,), one=True) if "@" in ident else \
+        query("SELECT * FROM users WHERE phone=?", (digits[-10:],), one=True) if len(digits) >= 10 else None
+    if not user:
+        raise Refused("No account uses that email or mobile number.", 404)
+    if pin_problem(pin):
+        raise Refused(pin_problem(pin))
+    if check_password_hash(user["pin_hash"], pin):
+        raise Refused("That is your current PIN. Choose a different one, or log in with it.")
+    return start_challenge("reset", user["phone"], user_id=user["id"], payload={"pin_hash": generate_password_hash(pin)})
 
 
 def load_challenge(cid):
@@ -352,15 +389,20 @@ def verify():
                                       "VALUES(?,?,?,?,?,?)", (p["name"], p["email"], ch["phone"], p["pin_hash"], now, now)).lastrowid
                 except sqlite3.IntegrityError:
                     raise Refused("An account with this email or mobile number already exists. Log in instead.")
+            elif ch["purpose"] == "reset":
+                uid = ch["user_id"]
+                con.execute("UPDATE users SET pin_hash=?, failed_pins=0, locked_until=0, session_epoch=session_epoch+1, "
+                            "last_login=? WHERE id=?", (json.loads(ch["payload"])["pin_hash"], now, uid))
             else:
                 uid = ch["user_id"]
                 con.execute("UPDATE users SET last_login=?, failed_pins=0 WHERE id=?", (now, uid))
+            epoch = con.execute("SELECT session_epoch FROM users WHERE id=?", (uid,)).fetchone()["session_epoch"]
     finally:
         con.close()
     session.clear()
     session.permanent = True
-    session["uid"] = uid
-    return jsonify({"ok": True})
+    session["uid"], session["epoch"] = uid, epoch
+    return jsonify({"ok": True, "pin_changed": ch["purpose"] == "reset"})
 
 
 @bp.post("/api/auth/logout")
@@ -639,6 +681,56 @@ def admin_xlsx(user):
         ("All transactions", ["Customer", "Email"] + STMT_HEAD, [[t["name"], t["email"]] + stmt_row(t) for t in tx],
          [20, 28] + STMT_W)])
     return xlsx(buf, f"all-customers-{datetime.now(IST):%Y-%m-%d}.xlsx")
+
+
+# ------------------------------------------------------------- contact form
+TOPICS = ["Account or log-in", "Payment or refund", "Withdrawal", "My personal data", "Complaint", "Other"]
+
+
+@bp.post("/api/contact")
+def contact():
+    d, user, now, ip = body(), current_user(), int(time.time()), client_ip()
+    name = " ".join(str(d.get("name", "")).split())[:60]
+    email = str(d.get("email", "")).strip().lower()
+    phone = re.sub(r"\D", "", str(d.get("phone", "")))[-10:]
+    topic, text = str(d.get("topic", "")), str(d.get("message", "")).strip()
+    if d.get("website"):  # hidden field only bots fill in
+        return jsonify({"ok": True})
+    if len(name) < 2:
+        raise Refused("Please enter your name.")
+    if not EMAIL_RE.match(email):
+        raise Refused("Enter a valid email address so we can reply.")
+    if phone and not PHONE_RE.match(phone):
+        raise Refused("Enter a 10-digit mobile number, or leave it empty.")
+    if topic not in TOPICS:
+        raise Refused("Choose what your message is about.")
+    if not 10 <= len(text) <= 3000:
+        raise Refused("Write your message in 10 to 3,000 characters.")
+    if query("SELECT COUNT(*) n FROM messages WHERE ip=? AND at>?", (ip, now - 3600), one=True)["n"] >= 5:
+        raise Refused("You've sent several messages in the last hour. Please wait before sending another.", 429)
+    con = connect()
+    with con:
+        ticket = con.execute("INSERT INTO messages(at, name, email, phone, topic, body, user_id, ip) VALUES(?,?,?,?,?,?,?,?)",
+                             (now, name, email, phone or None, topic, text, user["id"] if user else None, ip)).lastrowid
+    con.close()
+    return jsonify({"ok": True, "ticket": f"DSL-{ticket:05d}"})
+
+
+@bp.get("/api/admin/messages")
+@admin_required
+def admin_messages(user):
+    return jsonify({"messages": [dict(m, ticket=f"DSL-{m['id']:05d}") for m in
+                                 query("SELECT id, at, name, email, phone, topic, body, handled FROM messages ORDER BY id DESC LIMIT 200")]})
+
+
+@bp.post("/api/admin/messages/<int:mid>/handled")
+@admin_required
+def admin_message_handled(user, mid):
+    con = connect()
+    with con:
+        con.execute("UPDATE messages SET handled=1 WHERE id=?", (mid,))
+    con.close()
+    return jsonify({"ok": True})
 
 
 # ------------------------------------------------------------------- set-up
