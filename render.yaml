@@ -1,12 +1,71 @@
+# Render Blueprint: creates the website and its PostgreSQL database in one go.
+# Render dashboard > New > Blueprint > pick this GitHub repo. Values marked "sync: false" are asked
+# for in the dashboard when the Blueprint is first applied; they are never stored in this file.
 services:
   - type: web
     name: dalal-street-live
     runtime: python
-    plan: free
+    region: singapore              # closest Render region to India
+    plan: 0.5c-512mb               # about $7/month; "free" sleeps when idle and is too small for accounts
     buildCommand: pip install -r backend/requirements.txt
     startCommand: python backend/app.py
+    healthCheckPath: /healthz
+    autoDeployTrigger: commit      # every push to GitHub (the auto-sync) redeploys the site
     envVars:
-      - key: HOST
-        value: 0.0.0.0
       - key: PYTHON_VERSION
         value: 3.12.10
+      - key: HOST
+        value: 0.0.0.0
+      - key: APP_ENV
+        value: production          # secure cookies, HSTS, no console OTP codes
+      - key: TRUSTED_PROXIES
+        value: "1"                 # Render's proxy adds the visitor's real address
+      - key: LOG_TO_FILE
+        value: "0"                 # Render keeps the console logs
+      - key: BACKUP_EVERY_HOURS
+        value: "0"                 # the server disk is temporary; Render backs up the database instead
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        fromDatabase:
+          name: dalal-db
+          property: connectionString
+      # ---- entered in the Render dashboard
+      - key: OTP_PROVIDER          # twilio or msg91
+        sync: false
+      - key: TWILIO_ACCOUNT_SID
+        sync: false
+      - key: TWILIO_AUTH_TOKEN
+        sync: false
+      - key: TWILIO_VERIFY_SID
+        sync: false
+      - key: RAZORPAY_KEY_ID
+        sync: false
+      - key: RAZORPAY_KEY_SECRET
+        sync: false
+      - key: RAZORPAY_WEBHOOK_SECRET
+        sync: false
+      - key: ADMIN_EMAILS
+        sync: false
+      - key: BACKUP_KEY            # for staff backup downloads; reuse the key from your .env
+        sync: false
+      - key: BUSINESS_NAME
+        sync: false
+      - key: CONTACT_EMAIL
+        sync: false
+      - key: CONTACT_PHONE
+        sync: false
+      - key: BUSINESS_ADDRESS
+        sync: false
+      - key: GRIEVANCE_OFFICER
+        sync: false
+      - key: JURISDICTION_CITY
+        sync: false
+
+databases:
+  - name: dalal-db
+    region: singapore
+    plan: 0.1c-256mb               # about $6/month; includes continuous backups (point-in-time recovery)
+    databaseName: dalal
+    user: dalal
+    ipAllowList: []                # reachable only from the website, not the internet
