@@ -4,146 +4,217 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Dalal Street Live</title>
-<meta name="description" content="Live NIFTY 50, SENSEX and Indian stock prices with interactive charts and a next-day direction model.">
+<meta name="description" content="Live NIFTY 50, SENSEX and Indian stock prices with a market heatmap, interactive charts and a next-day direction model.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Libre+Caslon+Text:wght@400;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@700;800&family=Red+Hat+Text:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-/* VOICE: a central bank bulletin, calm and exact, the day's finding as the headline.
-   IDEA: the morning market page of a financial paper that keeps updating itself.
-   PICTURE: one large price chart of the selected index or stock, with the previous close ruled across it.
-   COLOUR and TYPE: white and ink, one deep teal; gains green, losses carmine. Libre Caslon titles, Inter figures.
-   LAYOUT: headline across the top, two-thirds chart, one-third ruled column of indices; watchlist and model below. */
-:root{color-scheme:light dark;
-  --bg:light-dark(#ffffff,#0d1416);--ink:light-dark(#14161a,#e7ecec);--mute:light-dark(#5d646c,#93a0a3);
-  --rule:light-dark(#dfe3e6,#24302f);--soft:light-dark(#f3f6f6,#131d1f);--teal:light-dark(#0b5d63,#4fb3b9);
-  --up:light-dark(#0a7a4b,#3fc58a);--down:light-dark(#c1121f,#ff6b6b)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+/* VOICE work: a market terminal, dense and exact, every figure with its change
+   IDEA the market as a weather map: each stock a cell coloured by how hot or cold its day is
+   PICTURE the selected index or stock's price chart, large, beside the indices; below it the heatmap of the heavyweights
+   COLOUR navy ground in both themes, teal for gains, red-orange for losses, yellow for what to act on, cobalt for selection
+   TYPE Red Hat Display 800 for titles and big figures, Red Hat Text for everything else
+   LAYOUT laptop: ticker tape, headline row, chart two-thirds with indices one-third, then heatmap, table, outlook; phone: one column, chart first */
+:root{color-scheme:dark;--bg:#0b1433;--panel:#101b45;--soft:#13205a;--line:#24337a;--rule:#24337a;--ink:#eef1ff;--mute:#9ba7d9;
+  --up:#4fc1c6;--down:#ff6a4d;--hot:#e8452c;--yellow:#f7e463;--cobalt:#3b4fd8;--teal:#4fc1c6}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip;font-variant-numeric:tabular-nums}
-.band{padding:clamp(24px,3.5vw,52px) max(5vw,16px)}
+html{scroll-padding-top:84px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Red Hat Text",system-ui,sans-serif;overflow-x:clip;font-variant-numeric:tabular-nums}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
 .wrap{max-width:1240px;margin:0 auto}
-h1,h2{font-family:"Libre Caslon Text",Georgia,serif;font-weight:400;line-height:1.08;text-wrap:balance;margin:0}
-h1{font-size:clamp(30px,4.4vw,50px)}h2{font-size:clamp(24px,2.6vw,32px);margin-bottom:6px}
+h1,h2,.big,.brand{font-family:"Red Hat Display",system-ui,sans-serif;letter-spacing:-.02em}
+h1{font-size:clamp(30px,4.2vw,48px);font-weight:800;line-height:1.05;margin:0;text-wrap:balance}
+h2{font-size:clamp(24px,2.6vw,32px);font-weight:800;line-height:1.1;margin:0 0 6px;text-wrap:balance}
 .mute{color:var(--mute)}.up{color:var(--up)}.down{color:var(--down)}
 .nowrap{white-space:nowrap}
 button,input{font:inherit;color:inherit}
-:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px}
 
-header.top{background:#0b5d63;color:#fff}
-header.top .wrap{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;justify-content:space-between;padding:12px max(5vw,16px)}
-.brand{font-family:"Libre Caslon Text",serif;font-size:21px;font-weight:700}
-.status{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;opacity:.95}
-.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;background:#9aa}
-.dot.live{background:#7dffb6;box-shadow:0 0 0 0 #7dffb6;animation:pulse 2s infinite}
+header.top{position:sticky;top:0;z-index:20;background:rgba(11,20,51,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+header.top .wrap{display:flex;flex-wrap:wrap;gap:8px 22px;align-items:center;justify-content:space-between;padding:10px max(5vw,16px)}
+.brand{display:flex;align-items:center;gap:10px;font-size:20px;font-weight:800;color:var(--ink);text-decoration:none}
+.brand svg{width:32px;height:32px;flex:none}
+nav.links{display:flex;gap:4px;overflow-x:auto}
+nav.links a{color:var(--mute);text-decoration:none;padding:8px 12px;border-radius:8px;font-weight:500;white-space:nowrap}
+nav.links a:hover{color:var(--ink);background:var(--soft)}
+.status{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;font-size:14px;color:var(--mute)}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;background:#6b76a8}
+.dot.live{background:var(--up);box-shadow:0 0 0 0 var(--up);animation:pulse 2s infinite}
 @keyframes pulse{70%{box-shadow:0 0 0 8px transparent}}
-@media(prefers-reduced-motion:reduce){.dot.live{animation:none}}
 
-.lede{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:baseline;margin:10px 0 22px}
-.big{font-size:clamp(28px,3.4vw,40px);font-weight:600}
-.grid{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:clamp(20px,3vw,44px)}
+.tape{overflow:hidden;border-bottom:1px solid var(--line);background:#09112c}
+.track{display:flex;width:max-content;animation:tape 70s linear infinite}
+.tape:hover .track{animation-play-state:paused}
+.tape span.q{display:inline-flex;gap:8px;align-items:baseline;padding:9px 22px;border-right:1px solid var(--line);white-space:nowrap;font-size:14px}
+.tape b{font-weight:600}
+@keyframes tape{to{transform:translateX(-50%)}}
+@media(prefers-reduced-motion:reduce){.track{animation:none}.tape{overflow-x:auto}.dot.live{animation:none}}
+
+.head{display:flex;flex-wrap:wrap;gap:10px 24px;align-items:flex-end;justify-content:space-between;margin-bottom:20px}
+.lede{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-top:10px}
+.big{font-size:clamp(30px,3.6vw,44px);font-weight:800;line-height:1}
+.pill{display:inline-block;padding:4px 12px;border-radius:999px;font-weight:600;font-size:15px;background:var(--soft)}
+.pill.up{background:color-mix(in srgb,var(--up) 18%,transparent)}.pill.down{background:color-mix(in srgb,var(--down) 18%,transparent)}
+.grid{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:20px}
 @media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
-.tools{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;margin-bottom:10px}
-.seg{display:flex;flex-wrap:wrap;border:1px solid var(--rule);border-radius:8px;overflow:hidden}
-.seg button{border:0;background:none;padding:0 14px;min-height:44px;cursor:pointer}
-.seg button[aria-pressed=true]{background:#0b5d63;color:#fff}
+.chartbox{padding:16px 16px 10px}
+.tools{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;margin-bottom:8px}
+.seg{display:flex;flex-wrap:wrap;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:3px;gap:2px}
+.seg button{border:0;background:none;padding:0 13px;min-height:38px;border-radius:7px;cursor:pointer;color:var(--mute);font-weight:600}
+.seg button:hover{color:var(--ink)}
+.seg button[aria-pressed=true]{background:var(--cobalt);color:#fff}
 form.search{display:flex;gap:6px}
-form.search input{width:190px;font-size:16px;min-height:44px;padding:0 12px;border:1px solid var(--rule);border-radius:8px;background:var(--bg)}
-form.search button,.btn{min-height:44px;padding:0 16px;border:0;border-radius:8px;background:var(--ink);color:var(--bg);cursor:pointer;font-weight:500}
-.fig{position:relative;min-height:380px}.fig>svg{position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y}
-.tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);padding:6px 10px;border-radius:6px;font-size:13px;white-space:nowrap;display:none;z-index:2}
+form.search input{width:200px;font-size:16px;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+form.search input::placeholder{color:#7682b8}
+form.search button,.btn{min-height:44px;padding:0 18px;border:0;border-radius:10px;background:var(--yellow);color:#0b1433;cursor:pointer;font-weight:700}
+.fig{position:relative;min-height:370px}.fig>svg{position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y}
+.fig svg text{paint-order:stroke;stroke:var(--panel);stroke-width:4px}
+.tip{position:absolute;pointer-events:none;background:var(--yellow);color:#0b1433;padding:6px 10px;border-radius:8px;font-size:13px;font-weight:600;white-space:nowrap;display:none;z-index:2}
 .msg{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute);text-align:center;padding:20px}
 .err{color:var(--down)}
 
-.idx{list-style:none;margin:0;padding:0;border-top:2px solid var(--ink)}
-.idx li button{all:unset;box-sizing:border-box;display:grid;grid-template-columns:1fr auto;gap:2px 12px;width:100%;padding:12px 6px;border-bottom:1px solid var(--rule);cursor:pointer}
-.idx li button:hover,.idx li button[aria-current=true]{background:var(--soft)}
-.idx li button:focus-visible{outline:2px solid var(--teal)}
-.idx .n{font-weight:600}.idx .p{text-align:right;font-weight:600}.idx .c{grid-column:2;text-align:right;font-size:14px}.idx .d{font-size:13px}
+aside.panel{padding:16px 16px 6px}
+aside h2{font-size:20px;margin:2px 4px 10px}
+.idx{list-style:none;margin:0;padding:0}
+.idx li button{all:unset;box-sizing:border-box;display:grid;grid-template-columns:1fr auto;gap:2px 12px;width:100%;padding:11px 10px;border-radius:10px;cursor:pointer;border-top:1px solid var(--line)}
+.idx li:first-child button{border-top:0}
+.idx li button:hover{background:var(--soft)}
+.idx li button[aria-current=true]{background:var(--soft);box-shadow:inset 3px 0 0 var(--yellow)}
+.idx li button:focus-visible{outline:2px solid var(--yellow)}
+.idx .n{font-weight:600}.idx .p{text-align:right;font-weight:600}.idx .c{grid-column:2;text-align:right;font-size:14px;font-weight:500}.idx .d{font-size:13px;color:var(--mute)}
 
-table{width:100%;border-collapse:collapse;margin-top:14px}
-th,td{padding:11px 10px;border-bottom:1px solid var(--rule);text-align:right;white-space:nowrap}
-th{font-size:13px;font-weight:500;color:var(--mute);border-bottom:2px solid var(--ink);cursor:pointer;user-select:none}
+.heat{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:18px}
+@media(max-width:700px){.heat{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.cell{all:unset;box-sizing:border-box;display:grid;align-content:space-between;gap:6px;min-height:118px;padding:14px;border-radius:12px;cursor:pointer;color:#fff;border:1px solid rgba(255,255,255,.06);transition:transform .15s}
+.cell:hover{transform:translateY(-2px)}
+.cell:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
+.cell.dark{color:#0b1433}
+.cell .t{font-weight:600;font-size:15px;line-height:1.25}
+.cell .t small{display:block;font-weight:500;opacity:.8;font-size:13px}
+.cell .v{font-family:"Red Hat Display",sans-serif;font-weight:800;font-size:clamp(22px,2.4vw,28px);letter-spacing:-.02em;line-height:1}
+.cell .v small{font-family:"Red Hat Text",sans-serif;font-size:14px;font-weight:500;letter-spacing:0;opacity:.85;margin-left:6px}
+.scale{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--mute);margin-top:12px}
+.scale i{flex:0 1 260px;height:8px;border-radius:4px;background:linear-gradient(90deg,var(--hot),#3a2a4a 50%,var(--up))}
+
+table{width:100%;border-collapse:collapse}
+.tbl{margin-top:16px;padding:6px 8px}
+th,td{padding:12px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+tbody tr:last-child td{border-bottom:0}
+th{font-size:13px;font-weight:500;color:var(--mute);cursor:pointer;user-select:none}
+th:hover{color:var(--ink)}
 th:first-child,td:first-child{text-align:left;white-space:normal}
 tbody tr{cursor:pointer}tbody tr:hover,tbody tr[aria-current=true]{background:var(--soft)}
 td small{display:block;color:var(--mute);font-size:13px}
 .rng{display:flex;align-items:center;gap:8px;justify-content:flex-end}
-.bar{position:relative;width:90px;height:4px;background:var(--rule);border-radius:2px}
-.bar i{position:absolute;top:-4px;width:3px;height:12px;background:var(--teal);border-radius:1px}
+.bar{position:relative;width:90px;height:4px;background:var(--line);border-radius:2px}
+.bar i{position:absolute;top:-4px;width:3px;height:12px;background:var(--yellow);border-radius:1px}
 .scroll{overflow-x:auto}
 
-.model{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,4vw,56px);align-items:start}
-@media(max-width:800px){.model{grid-template-columns:minmax(0,1fr)}}
-.meter{position:relative;height:16px;border-radius:8px;margin:18px 0 8px;background:linear-gradient(90deg,var(--down),var(--rule) 50%,var(--up))}
-.meter i{position:absolute;top:-6px;width:4px;height:28px;background:var(--ink);border-radius:2px;transition:left .6s}
-.meter b{position:absolute;left:50%;top:-4px;height:24px;border-left:1px dashed var(--ink);opacity:.5}
-.scale{display:flex;justify-content:space-between;font-size:13px;color:var(--mute)}
-.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:20px 0}
-.stats div{border-top:2px solid var(--ink);padding-top:8px}.stats strong{display:block;font-size:24px;font-weight:600}
+.model{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:20px;align-items:stretch}
+@media(max-width:820px){.model{grid-template-columns:minmax(0,1fr)}}
+.model>.panel{padding:clamp(18px,3vw,28px)}
+.gauge{display:block;width:min(100%,360px);margin:14px auto 0}
+#needle{transform-box:view-box;transform-origin:100px 100px;transition:transform .8s cubic-bezier(.2,.9,.3,1.2)}
+@media(prefers-reduced-motion:reduce){#needle{transition:none}.cell{transition:none}}
+.gscale{display:flex;justify-content:space-between;width:min(100%,360px);margin:2px auto 0;font-size:13px;color:var(--mute)}
+#mres{font-size:20px;margin:14px 0 0;text-align:center}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(9em,1fr));gap:10px;margin:0 0 16px}
+.stats div{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.stats strong{display:block;font-family:"Red Hat Display",sans-serif;font-size:26px;font-weight:800;letter-spacing:-.02em}
 .stats span{font-size:13px;color:var(--mute)}
-.note{background:var(--soft);border-left:3px solid var(--teal);padding:14px 18px;font-size:15px}
-footer{border-top:1px solid var(--rule);font-size:14px;color:var(--mute)}
+.note{background:var(--bg);border:1px solid var(--line);border-left:3px solid var(--yellow);border-radius:10px;padding:14px 18px;font-size:15px}
+
+footer{background:#08102a;border-top:1px solid var(--line);font-size:14px;color:var(--mute)}
+.fcols{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,2fr);gap:24px}
+@media(max-width:700px){.fcols{grid-template-columns:minmax(0,1fr)}}
+.fcols p{margin:6px 0 0}
 @media(max-width:600px){
-  table{font-size:14px}.hide-sm{display:none}.fig{min-height:300px}
-  form.search{width:100%}form.search input{flex:1;width:auto}.stats strong{font-size:20px}}
+  table{font-size:13px}th,td{padding:10px 6px}.hide-sm{display:none}.fig{min-height:290px}
+  form.search{width:100%}form.search input{flex:1;width:auto}.status{width:100%}header.top{position:static}}
 </style>
 </head>
 <body>
 <header class="top"><div class="wrap">
-  <div class="brand">Dalal Street Live</div>
+  <a class="brand" href="#markets" aria-label="Dalal Street Live, back to top">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#3b4fd8"/><path d="M9 10v13M16 7v18M23 12v9" stroke="#0b1433" stroke-width="2" stroke-linecap="round"/><rect x="6.5" y="13" width="5" height="7" rx="1.2" fill="#ff6a4d"/><rect x="13.5" y="10" width="5" height="10" rx="1.2" fill="#4fc1c6"/><rect x="20.5" y="13.5" width="5" height="5" rx="1.2" fill="#f7e463"/></svg>
+    Dalal Street Live</a>
+  <nav class="links" aria-label="Sections"><a href="#markets">Markets</a><a href="#heatmap">Heatmap</a><a href="#stocks">Stocks</a><a href="#outlook">Outlook</a></nav>
   <div class="status">
     <span><span class="dot" id="dot"></span><span id="mkt">Checking market…</span></span>
     <span id="clock"></span>
     <span id="upd">Loading prices…</span>
   </div>
 </div></header>
+<div class="tape" aria-label="Ticker tape"><div class="track" id="tape"></div></div>
 
-<section class="band"><div class="wrap">
-  <h1 id="headline">Loading the market…</h1>
-  <div class="lede"><span class="big" id="lprice"></span><span id="lchg"></span><span class="mute" id="lnote"></span></div>
-  <div class="grid">
+<section class="band" id="markets"><div class="wrap">
+  <div class="head">
     <div>
+      <h1 id="headline">Loading the market…</h1>
+      <div class="lede"><span class="big" id="lprice"></span><span id="lchg"></span><span class="mute" id="lnote"></span></div>
+    </div>
+  </div>
+  <div class="grid">
+    <div class="panel chartbox">
       <div class="tools">
         <div class="seg" id="ranges" role="group" aria-label="Chart range"></div>
         <form class="search" id="search">
-          <label for="q" class="mute" style="position:absolute;left:-9999px">Ticker</label>
+          <label for="q" style="position:absolute;left:-9999px">Ticker</label>
           <input id="q" placeholder="Any NSE stock, e.g. ETERNAL" autocomplete="off" spellcheck="false">
           <button type="submit">Show</button>
         </form>
       </div>
       <div class="fig" id="fig"><svg id="chart" role="img" aria-label="Price chart"></svg><div class="tip" id="tip"></div><div class="msg" id="cmsg">Loading chart…</div></div>
     </div>
-    <aside>
+    <aside class="panel">
       <h2>Indices</h2>
       <ul class="idx" id="idx"></ul>
     </aside>
   </div>
 </div></section>
 
-<section class="band" style="background:var(--soft)"><div class="wrap">
+<section class="band" id="heatmap" style="padding-top:0"><div class="wrap">
+  <h2 id="heathead">Market heatmap</h2>
+  <p class="mute" style="margin:0" id="heatsub">Each tile is a NIFTY heavyweight, coloured by today’s move. Select one to chart it.</p>
+  <div class="heat" id="heat"></div>
+  <div class="scale"><span>−3% or worse</span><i></i><span>+3% or better</span></div>
+</div></section>
+
+<section class="band" id="stocks" style="background:var(--panel);border-block:1px solid var(--line)"><div class="wrap">
   <h2>NIFTY heavyweights</h2>
   <p class="mute" style="margin:0">Select a row to chart it. Select a column heading to sort.</p>
-  <div class="scroll"><table id="tbl">
+  <div class="scroll panel tbl" style="background:var(--bg)"><table id="tbl">
     <thead><tr><th data-k="name">Stock</th><th data-k="price">Price (₹)</th><th data-k="change">Change</th><th data-k="pct">% change</th><th data-k="pos" class="hide-sm">Day range</th><th data-k="volume" class="hide-sm">Volume</th></tr></thead>
     <tbody></tbody>
   </table></div>
 </div></section>
 
-<section class="band"><div class="wrap model">
-  <div>
-    <h2 id="mtitle">Next-day outlook</h2>
-    <p class="mute" style="margin:0" id="msub">How likely the model thinks it is that the next close is higher.</p>
-    <div class="meter"><b></b><i id="needle" style="left:50%"></i></div>
-    <div class="scale"><span>Down more likely</span><span>50%</span><span>Up more likely</span></div>
-    <p style="font-size:22px;margin:16px 0 0" id="mres">Pick an index or stock to run the model.</p>
-  </div>
-  <div>
-    <div class="stats" id="mstats"></div>
-    <div class="note" id="mnote">The model is a gradient-boosted classifier trained on 24 technical signals (returns, moving averages, RSI, MACD, volatility). It is retrained each year and tested only on days it has never seen. Daily direction is close to random, so treat its output as a curiosity, not a trading signal. Not investment advice.</div>
+<section class="band" id="outlook"><div class="wrap">
+  <h2 id="mtitle">Next-day outlook</h2>
+  <p class="mute" style="margin:0 0 18px" id="msub">How likely the model thinks it is that the next close is higher, and how often it has really been right.</p>
+  <div class="model">
+    <div class="panel">
+      <svg class="gauge" viewBox="0 0 200 112" role="img" aria-label="Chance of a higher close">
+        <defs><linearGradient id="gg" x1="0" x2="1"><stop offset="0" stop-color="#e8452c"/><stop offset=".5" stop-color="#f7e463"/><stop offset="1" stop-color="#4fc1c6"/></linearGradient></defs>
+        <path d="M18 100 A82 82 0 0 1 182 100" fill="none" stroke="#24337a" stroke-width="16" stroke-linecap="round"/>
+        <path d="M18 100 A82 82 0 0 1 182 100" fill="none" stroke="url(#gg)" stroke-width="10" stroke-linecap="round" opacity=".9"/>
+        <line x1="100" y1="14" x2="100" y2="26" stroke="#eef1ff" stroke-width="2" opacity=".6"/>
+        <g id="needle"><line x1="100" y1="100" x2="100" y2="32" stroke="#eef1ff" stroke-width="4" stroke-linecap="round"/></g>
+        <circle cx="100" cy="100" r="8" fill="#eef1ff"/><circle cx="100" cy="100" r="3.5" fill="#0b1433"/>
+      </svg>
+      <div class="gscale"><span>Down</span><span>50%</span><span>Up</span></div>
+      <p id="mres">Pick an index or stock to run the model.</p>
+    </div>
+    <div class="panel">
+      <div class="stats" id="mstats"></div>
+      <div class="note" id="mnote">The model is a gradient-boosted classifier trained on 24 technical signals (returns, moving averages, RSI, MACD, volatility). It is retrained each year and tested only on days it has never seen. Daily direction is close to random, so treat its output as a curiosity, not a trading signal. Not investment advice.</div>
+    </div>
   </div>
 </div></section>
 
-<footer class="band"><div class="wrap">
-  Prices from Yahoo Finance and may be delayed by up to 15 minutes. NSE trading hours are 9:15 to 15:30 IST, Monday to Friday; exchange holidays are not shown. Prices refresh every 30 seconds while this page is open.
+<footer class="band"><div class="wrap fcols">
+  <div><a class="brand" href="#markets" style="font-size:18px">Dalal Street Live</a><p>Indian markets at a glance: indices, heavyweights and an honest model.</p></div>
+  <p>Prices from Yahoo Finance and may be delayed by up to 15 minutes. NSE trading hours are 9:15 to 15:30 IST, Monday to Friday; exchange holidays are not shown. Prices refresh every 30 seconds while this page is open.</p>
 </div></footer>
 
 <script>
@@ -157,6 +228,7 @@ const cls = v => v > 0 ? 'up' : v < 0 ? 'down' : 'mute';
 const vol = v => v == null || v === 0 ? '–' : v >= 1e7 ? (v / 1e7).toFixed(2) + ' Cr' : v >= 1e5 ? (v / 1e5).toFixed(2) + ' L' : inr.format(v).replace('.00', '');
 const prec = t => t.endsWith('=X') ? 4 : 2;
 const RANGES = ['1D', '5D', '1M', '6M', '1Y', '5Y'];
+const short = t => t.replace('.NS', '').replace('^', '');
 
 let state = {ticker: '^NSEI', range: '1D', quotes: null, hist: null, sort: {k: null, dir: -1}};
 try { const s = JSON.parse(localStorage.getItem('dsl') || '{}'); if (s.ticker) state.ticker = s.ticker; if (RANGES.includes(s.range)) state.range = s.range; } catch {}
@@ -179,14 +251,36 @@ async function loadQuotes() {
     $('dot').className = 'dot' + (m.open ? ' live' : '');
     $('mkt').textContent = m.open ? 'Market open' : 'Market closed';
     $('upd').textContent = 'Updated ' + state.quotes.fetched;
-    renderIndices(); renderTable(); renderLede();
+    renderIndices(); renderTable(); renderLede(); renderTape(); renderHeat();
   } catch (e) { $('upd').textContent = 'Price update failed, retrying'; }
 }
 
 function renderIndices() {
   $('idx').innerHTML = state.quotes.indices.map(q => `<li><button data-t="${esc(q.ticker)}" aria-current="${q.ticker === state.ticker}">
     <span class="n">${esc(q.name)}</span><span class="p">${f(q.price, prec(q.ticker))}</span>
-    <span class="d mute">${esc(q.ticker)}</span><span class="c ${cls(q.change)} nowrap">${sign(q.change)}${f(Math.abs(q.change), prec(q.ticker))} (${sign(q.pct)}${f(Math.abs(q.pct))}%)</span></button></li>`).join('');
+    <span class="d">${esc(q.ticker)}</span><span class="c ${cls(q.change)} nowrap">${sign(q.change)}${f(Math.abs(q.change), prec(q.ticker))} (${sign(q.pct)}${f(Math.abs(q.pct))}%)</span></button></li>`).join('');
+}
+
+function renderTape() {
+  const all = [...state.quotes.indices, ...state.quotes.stocks];
+  const one = all.map(q => `<span class="q"><b>${esc(q.ticker.startsWith('^') || q.ticker.endsWith('=X') ? q.name : short(q.ticker))}</b><span>${f(q.price, prec(q.ticker))}</span><span class="${cls(q.pct)}">${sign(q.pct)}${f(Math.abs(q.pct))}%</span></span>`).join('');
+  $('tape').innerHTML = one + one.replace(/<span class="q">/g, '<span class="q" aria-hidden="true">');
+}
+
+function heatColor(pct) {
+  const a = Math.min(1, Math.abs(pct ?? 0) / 3), rgb = pct >= 0 ? '79,193,198' : '232,69,44';
+  return {bg: `rgba(${rgb},${(0.14 + 0.8 * a).toFixed(2)})`, dark: pct >= 0 && a > 0.55};
+}
+
+function renderHeat() {
+  const s = state.quotes.stocks; if (!s.length) return;
+  const down = s.filter(q => q.pct < 0).length, up = s.filter(q => q.pct > 0).length;
+  const top = [...s].sort((a, b) => Math.abs(b.pct) - Math.abs(a.pct))[0];
+  $('heathead').textContent = down > up ? `${down} of ${s.length} heavyweights are down today` : up > down ? `${up} of ${s.length} heavyweights are up today` : `Heavyweights are split today`;
+  $('heatsub').textContent = `Biggest move: ${top.name} ${sign(top.pct)}${f(Math.abs(top.pct))}%. Each tile is coloured by today’s move; select one to chart it.`;
+  $('heat').innerHTML = s.map(q => { const c = heatColor(q.pct); return `<button class="cell${c.dark ? ' dark' : ''}" style="background:${c.bg}" data-t="${esc(q.ticker)}">
+    <span class="t">${esc(q.name)}<small>${esc(short(q.ticker))}</small></span>
+    <span class="v">${sign(q.pct)}${f(Math.abs(q.pct))}%<small>₹${f(q.price)}</small></span></button>`; }).join('');
 }
 
 function renderTable() {
@@ -194,7 +288,7 @@ function renderTable() {
   const {k, dir} = state.sort;
   if (k) rows.sort((a, b) => (typeof a[k] === 'string' ? a[k].localeCompare(b[k]) : (a[k] ?? -Infinity) - (b[k] ?? -Infinity)) * dir);
   document.querySelector('#tbl tbody').innerHTML = rows.map(q => `<tr data-t="${esc(q.ticker)}" tabindex="0" aria-current="${q.ticker === state.ticker}">
-    <td>${esc(q.name)}<small>${esc(q.ticker.replace('.NS', ''))}</small></td>
+    <td>${esc(q.name)}<small>${esc(short(q.ticker))}</small></td>
     <td>${f(q.price)}</td><td class="${cls(q.change)}">${sign(q.change)}${f(Math.abs(q.change))}</td>
     <td class="${cls(q.pct)}">${sign(q.pct)}${f(Math.abs(q.pct))}%</td>
     <td class="hide-sm"><span class="rng"><span class="mute">${f(q.low)}</span><span class="bar"><i style="left:calc(${(q.pos * 100).toFixed(1)}% - 1px)"></i></span><span class="mute">${f(q.high)}</span></span></td>
@@ -214,7 +308,7 @@ function renderLede() {
   const period = q || state.range === '1D' ? 'today' : 'over ' + {'5D': 'five days', '1M': 'the month', '6M': 'six months', '1Y': 'the year', '5Y': 'five years'}[state.range];
   $('headline').textContent = `${name} ${word}${pct ? ' ' + Math.abs(pct).toFixed(2) + '%' : ''} ${period}`;
   $('lprice').textContent = (/\.(NS|BO)$/.test(state.ticker) ? '₹' : '') + f(price, prec(state.ticker));
-  $('lchg').className = cls(chg) + ' nowrap';
+  $('lchg').className = 'pill ' + cls(chg) + ' nowrap';
   $('lchg').textContent = `${sign(chg)}${f(Math.abs(chg), prec(state.ticker))} (${sign(pct)}${f(Math.abs(pct))}%)`;
   $('lnote').textContent = q ? 'vs previous close · ' + state.ticker : state.ticker;
 }
@@ -244,7 +338,7 @@ let geo = null;
 function draw() {
   const h = state.hist; if (!h || h.points.length < 2) { svg.innerHTML = ''; return; }
   const W = svg.clientWidth, H = svg.clientHeight, narrow = W < 520;
-  const P = {l: 8, r: narrow ? 52 : 70, t: 12, b: 28};
+  const P = {l: 4, r: narrow ? 56 : 72, t: 14, b: 28};
   const pts = h.points, ref = h.prev_close ?? pts[0][1];
   const ys = pts.map(p => p[1]).concat(h.prev_close != null ? [h.prev_close] : []);
   let lo = Math.min(...ys), hi = Math.max(...ys); const pad = (hi - lo) * .08 || hi * .01; lo -= pad; hi += pad;
@@ -260,7 +354,7 @@ function draw() {
   const nT = narrow ? 3 : 5;
   for (let k = 0; k <= nT; k++) {
     const v = lo + (hi - lo) * k / nT, yy = y(v);
-    g += `<line x1="${P.l}" x2="${W - P.r}" y1="${yy}" y2="${yy}" stroke="var(--rule)"/><text x="${W - P.r + 8}" y="${yy + 4}" font-size="12" fill="var(--mute)">${esc(narrow && v >= 1000 ? inr.format(Math.round(v)).replace('.00', '') : f(v, dp))}</text>`;
+    g += `<line x1="${P.l}" x2="${W - P.r}" y1="${yy}" y2="${yy}" stroke="var(--line)" stroke-dasharray="2 4"/><text x="${W - P.r + 8}" y="${yy + 4}" font-size="12" fill="var(--mute)">${esc(narrow && v >= 1000 ? inr.format(Math.round(v)).replace('.00', '') : f(v, dp))}</text>`;
   }
   const fmtX = ts => { const d = new Date(ts); return h.range === '1D' ? d.toLocaleTimeString('en-IN', {hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Kolkata'}) :
     h.range === '5D' ? d.toLocaleDateString('en-IN', {weekday: 'short', timeZone: 'Asia/Kolkata'}) :
@@ -271,12 +365,12 @@ function draw() {
     g += `<text x="${xi(i)}" y="${H - 8}" font-size="12" fill="var(--mute)" text-anchor="${anchor}">${esc(fmtX(pts[i][0]))}</text>`;
   }
   let refLine = '';
-  if (h.prev_close != null) refLine = `<line x1="${P.l}" x2="${W - P.r}" y1="${y(h.prev_close)}" y2="${y(h.prev_close)}" stroke="var(--ink)" stroke-dasharray="4 4" opacity=".55"/>
-    <text x="${P.l + 4}" y="${y(h.prev_close) - 6}" font-size="12" fill="var(--mute)" stroke="var(--bg)" stroke-width="4" paint-order="stroke">Previous close ${esc(f(h.prev_close, dp))}</text>`;
-  svg.innerHTML = `<defs><linearGradient id="ga" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${col}" stop-opacity=".22"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></linearGradient></defs>
-    ${g}<path d="${area}" fill="url(#ga)"/>${refLine}<path d="${line}" fill="none" stroke="${col}" stroke-width="2" stroke-linejoin="round"/>
-    <circle cx="${xi(pts.length - 1)}" cy="${y(last)}" r="4" fill="${col}"/>
-    <g id="hov" style="display:none"><line id="hl" y1="${P.t}" y2="${H - P.b}" stroke="var(--mute)"/><circle id="hc" r="5" fill="var(--bg)" stroke="${col}" stroke-width="2"/></g>`;
+  if (h.prev_close != null) refLine = `<line x1="${P.l}" x2="${W - P.r}" y1="${y(h.prev_close)}" y2="${y(h.prev_close)}" stroke="var(--yellow)" stroke-dasharray="5 5" opacity=".7"/>
+    <text x="${P.l + 4}" y="${y(h.prev_close) - 7}" font-size="12" fill="var(--yellow)">Previous close ${esc(f(h.prev_close, dp))}</text>`;
+  svg.innerHTML = `<defs><linearGradient id="ga" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${col}" stop-opacity=".35"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></linearGradient></defs>
+    ${g}<path d="${area}" fill="url(#ga)"/>${refLine}<path d="${line}" fill="none" stroke="${col}" stroke-width="2.25" stroke-linejoin="round"/>
+    <circle cx="${xi(pts.length - 1)}" cy="${y(last)}" r="9" fill="${col}" opacity=".25"/><circle cx="${xi(pts.length - 1)}" cy="${y(last)}" r="4" fill="${col}"/>
+    <g id="hov" style="display:none"><line id="hl" y1="${P.t}" y2="${H - P.b}" stroke="var(--mute)" stroke-dasharray="3 3"/><circle id="hc" r="5" fill="var(--panel)" stroke="${col}" stroke-width="2.5"/></g>`;
   geo = {xi, y, P, W, n: pts.length};
 }
 
@@ -294,7 +388,7 @@ function hover(ev) {
   tip.textContent = `${f(p[1], prec(h.ticker))} · ` + d.toLocaleString('en-IN', h.intraday ? {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Kolkata'} : {day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata'});
   tip.style.display = 'block';
   tip.style.left = Math.min(Math.max(0, px - tip.offsetWidth / 2), r.width - tip.offsetWidth) + 'px';
-  tip.style.top = Math.max(0, py - 44) + 'px';
+  tip.style.top = Math.max(0, py - 46) + 'px';
 }
 svg.addEventListener('pointermove', hover);
 svg.addEventListener('pointerleave', () => { tip.style.display = 'none'; const hv = svg.querySelector('#hov'); if (hv) hv.style.display = 'none'; });
@@ -302,6 +396,7 @@ const chartObserver = new ResizeObserver(draw); chartObserver.observe(svg);
 
 /* ---------- model ---------- */
 let predReq = 0;
+const needle = p => { $('needle').style.transform = `rotate(${(-90 + p * 180).toFixed(1)}deg)`; };
 async function loadPrediction() {
   const id = ++predReq, t = state.ticker;
   $('mtitle').textContent = 'Next-day outlook: ' + (findQuote(t)?.name || t);
@@ -311,7 +406,7 @@ async function loadPrediction() {
     const m = await api('/api/predict?ticker=' + encodeURIComponent(t));
     if (id !== predReq) return;
     $('mtitle').textContent = 'Next-day outlook: ' + m.name;
-    $('needle').style.left = `calc(${(m.p_up * 100).toFixed(1)}% - 2px)`;
+    needle(m.p_up);
     const p = m.p_up * 100, lean = Math.abs(p - 50) < 2 ? 'a coin flip' : p > 50 ? 'a slight lean up' : 'a slight lean down';
     $('mres').className = ''; $('mres').textContent = `${p.toFixed(1)}% chance of a higher close after ${m.as_of}: ${lean}.`;
     const edge = (m.accuracy - m.base_rate) * 100;
@@ -320,7 +415,7 @@ async function loadPrediction() {
       <div><strong class="${edge > 0.5 ? 'up' : edge < -0.5 ? 'down' : ''}">${edge >= 0 ? '+' : '−'}${Math.abs(edge).toFixed(1)} pts</strong><span>Edge over the simple guess</span></div>`;
   } catch (e) {
     if (id !== predReq) return;
-    $('needle').style.left = 'calc(50% - 2px)'; $('mres').className = 'err'; $('mres').textContent = e.message;
+    needle(0.5); $('mres').className = 'err'; $('mres').textContent = e.message;
   }
 }
 
@@ -330,10 +425,12 @@ function select(t) {
   document.querySelectorAll('[aria-current]').forEach(el => el.setAttribute('aria-current', el.dataset.t === t));
   renderLede(); loadHistory(); loadPrediction();
 }
+const toTop = () => document.getElementById('markets').scrollIntoView({behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'});
 $('idx').addEventListener('click', e => { const b = e.target.closest('button[data-t]'); if (b) select(b.dataset.t); });
+$('heat').addEventListener('click', e => { const b = e.target.closest('button[data-t]'); if (b) { select(b.dataset.t); toTop(); } });
 const tb = document.querySelector('#tbl tbody');
-tb.addEventListener('click', e => { const r = e.target.closest('tr[data-t]'); if (r) select(r.dataset.t); });
-tb.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { const r = e.target.closest('tr[data-t]'); if (r) { e.preventDefault(); select(r.dataset.t); } } });
+tb.addEventListener('click', e => { const r = e.target.closest('tr[data-t]'); if (r) { select(r.dataset.t); toTop(); } });
+tb.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { const r = e.target.closest('tr[data-t]'); if (r) { e.preventDefault(); select(r.dataset.t); toTop(); } } });
 document.querySelector('#tbl thead').addEventListener('click', e => {
   const k = e.target.closest('th')?.dataset.k; if (!k || !state.quotes) return;
   state.sort = {k, dir: state.sort.k === k ? -state.sort.dir : (k === 'name' ? 1 : -1)}; renderTable();
