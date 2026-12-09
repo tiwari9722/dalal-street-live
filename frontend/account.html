@@ -145,6 +145,8 @@ dialog h2{margin:0}
     <section id="admin" hidden>
       <div class="row spread" style="margin-bottom:10px"><h2 style="margin:0">All customers <span class="tag">Staff</span></h2><a class="btn" href="/api/admin/customers.xlsx" style="display:inline-grid;place-items:center;text-decoration:none">Export all customers (Excel)</a></div>
       <div class="panel scroll" style="padding:6px 12px"><table><thead><tr><th>Customer</th><th>Mobile</th><th>Bank</th><th>Wallet</th><th>Credited</th><th>Debited</th><th>Last log-in</th></tr></thead><tbody id="custs"></tbody></table></div>
+      <h2 style="margin-top:28px">Backups <span class="tag">Staff</span></h2>
+      <div class="panel row spread"><span id="bkline">Checking…</span><a class="ghost" href="/api/admin/backup" id="bkdl" style="display:inline-grid;place-items:center;text-decoration:none">Download a backup now</a></div>
       <h2 style="margin-top:28px">Messages from the contact page <span class="tag">Staff</span></h2>
       <div class="panel scroll" style="padding:6px 12px"><table class="msgs"><thead><tr><th>Received</th><th>From and message</th><th>About</th><th>Status</th></tr></thead><tbody id="inbox"></tbody></table></div>
     </section>
@@ -270,6 +272,9 @@ async function load() {
     const c = (await api('/api/admin/customers')).customers;
     $('custs').innerHTML = c.length ? c.map(x => `<tr><td>${esc(x.name)}<small>${esc(x.email)}</small></td><td>${esc(x.phone)}</td><td>${esc(x.bank || '–')}</td><td>${money(x.balance)}</td><td class="cr">${money(x.credited)}</td><td class="dr">${money(x.debited)}</td><td>${when(x.last_login)}</td></tr>`).join('')
       : '<tr><td colspan="7" class="empty">No customers yet.</td></tr>';
+    const bk = await api('/api/admin/backups'), last = bk.latest[0];
+    $('bkline').innerHTML = (last ? `Last automatic backup ${esc(when(last.at))} · ${bk.count} kept` : 'No automatic backup yet (the first runs a minute after the site starts)')
+      + ` · every ${bk.every_hours} h · ` + (bk.encrypted ? '<span class="ok">encrypted</span>' : '<span class="err">not encrypted: set BACKUP_KEY</span>');
     const m = (await api('/api/admin/messages')).messages;
     $('inbox').innerHTML = m.length ? m.map(x => `<tr><td>${when(x.at)}<small>${esc(x.ticket)}</small></td>
       <td><strong>${esc(x.name)}</strong> · <a href="mailto:${esc(x.email)}" style="color:var(--yellow)">${esc(x.email)}</a>${x.phone ? ' · +91 ' + esc(x.phone) : ''}<small style="white-space:pre-wrap;color:var(--ink);font-size:14px;margin-top:4px">${esc(x.body)}</small></td>

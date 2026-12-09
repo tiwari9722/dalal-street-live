@@ -33,6 +33,7 @@ security.init_app(app)   # security headers, request logs, error pages
 accounts.init_app(app)   # log-in with SMS OTP, wallet via Razorpay, statements
 import legal  # noqa: E402  (needs settings loaded by accounts.init_app)
 app.register_blueprint(legal.bp)  # /privacy /terms /refunds /disclaimer /contact
+import backup  # noqa: E402
 
 INDICES = [
     ("^NSEI", "NIFTY 50"), ("^BSESN", "SENSEX"), ("^NSEBANK", "NIFTY Bank"),
@@ -231,5 +232,6 @@ if __name__ == "__main__":
     from waitress import serve
     port = int(os.environ.get("PORT", 5000))
     host = os.environ.get("HOST", "127.0.0.1")
+    backup.start_scheduler()  # daily backups while the site runs (only when served, not in tests)
     print(f"Live market site running at http://{host}:{port}  (Ctrl+C to stop)")
     serve(app, host=host, port=port, threads=8)

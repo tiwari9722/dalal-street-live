@@ -653,6 +653,32 @@ def admin_xlsx(user):
     return xlsx(buf, f"all-customers-{datetime.now(IST):%Y-%m-%d}.xlsx")
 
 
+@bp.get("/api/admin/backup")
+@admin_required
+def admin_backup(user):
+    """Download a fresh, verified backup of all customer data."""
+    import backup
+    if os.environ.get("APP_ENV") == "production" and not backup.fernet():
+        raise Refused("Set BACKUP_KEY first: backups with customer data must be encrypted before download.", 409)
+    data = backup.export_data()
+    counts = backup.verify(data)
+    blob, encrypted = backup.pack(data)
+    audit("admin_backup_download", customers=counts["users"], encrypted=encrypted)
+    name = f"dalal-street-backup-{datetime.now(IST):%Y%m%d-%H%M%S}.json.gz" + (".enc" if encrypted else "")
+    return send_file(io.BytesIO(blob), as_attachment=True, download_name=name, mimetype="application/octet-stream")
+
+
+@bp.get("/api/admin/backups")
+@admin_required
+def admin_backups(user):
+    import backup
+    files = backup.existing()
+    return jsonify({"every_hours": float(os.environ.get("BACKUP_EVERY_HOURS", 24) or 0), "keep": int(os.environ.get("BACKUP_KEEP", 14)),
+                    "encrypted": bool(os.environ.get("BACKUP_KEY", "").strip()),
+                    "latest": [{"name": os.path.basename(f), "at": int(os.path.getmtime(f)), "bytes": os.path.getsize(f)} for f in files[:5]],
+                    "count": len(files)})
+
+
 # ------------------------------------------------------------- contact form
 TOPICS = ["Account or log-in", "Payment or refund", "Withdrawal", "My personal data", "Complaint", "Other"]
 
