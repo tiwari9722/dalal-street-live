@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dalal Street Live</title>
+<meta name="description" content="Live NIFTY 50, SENSEX and Indian stock prices with interactive charts and a next-day direction model.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Libre+Caslon+Text:wght@400;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a central bank bulletin, calm and exact, the day's finding as the headline.
+   IDEA: the morning market page of a financial paper that keeps updating itself.
+   PICTURE: one large price chart of the selected index or stock, with the previous close ruled across it.
+   COLOUR and TYPE: white and ink, one deep teal; gains green, losses carmine. Libre Caslon titles, Inter figures.
+   LAYOUT: headline across the top, two-thirds chart, one-third ruled column of indices; watchlist and model below. */
+:root{color-scheme:light dark;
+  --bg:light-dark(#ffffff,#0d1416);--ink:light-dark(#14161a,#e7ecec);--mute:light-dark(#5d646c,#93a0a3);
+  --rule:light-dark(#dfe3e6,#24302f);--soft:light-dark(#f3f6f6,#131d1f);--teal:light-dark(#0b5d63,#4fb3b9);
+  --up:light-dark(#0a7a4b,#3fc58a);--down:light-dark(#c1121f,#ff6b6b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip;font-variant-numeric:tabular-nums}
+.band{padding:clamp(24px,3.5vw,52px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2{font-family:"Libre Caslon Text",Georgia,serif;font-weight:400;line-height:1.08;text-wrap:balance;margin:0}
+h1{font-size:clamp(30px,4.4vw,50px)}h2{font-size:clamp(24px,2.6vw,32px);margin-bottom:6px}
+.mute{color:var(--mute)}.up{color:var(--up)}.down{color:var(--down)}
+.nowrap{white-space:nowrap}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+
+header.top{background:#0b5d63;color:#fff}
+header.top .wrap{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;justify-content:space-between;padding:12px max(5vw,16px)}
+.brand{font-family:"Libre Caslon Text",serif;font-size:21px;font-weight:700}
+.status{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;opacity:.95}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;background:#9aa}
+.dot.live{background:#7dffb6;box-shadow:0 0 0 0 #7dffb6;animation:pulse 2s infinite}
+@keyframes pulse{70%{box-shadow:0 0 0 8px transparent}}
+@media(prefers-reduced-motion:reduce){.dot.live{animation:none}}
+
+.lede{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:baseline;margin:10px 0 22px}
+.big{font-size:clamp(28px,3.4vw,40px);font-weight:600}
+.grid{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:clamp(20px,3vw,44px)}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+.tools{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;margin-bottom:10px}
+.seg{display:flex;flex-wrap:wrap;border:1px solid var(--rule);border-radius:8px;overflow:hidden}
+.seg button{border:0;background:none;padding:0 14px;min-height:44px;cursor:pointer}
+.seg button[aria-pressed=true]{background:#0b5d63;color:#fff}
+form.search{display:flex;gap:6px}
+form.search input{width:190px;font-size:16px;min-height:44px;padding:0 12px;border:1px solid var(--rule);border-radius:8px;background:var(--bg)}
+form.search button,.btn{min-height:44px;padding:0 16px;border:0;border-radius:8px;background:var(--ink);color:var(--bg);cursor:pointer;font-weight:500}
+.fig{position:relative;min-height:380px}.fig>svg{position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y}
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);padding:6px 10px;border-radius:6px;font-size:13px;white-space:nowrap;display:none;z-index:2}
+.msg{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute);text-align:center;padding:20px}
+.err{color:var(--down)}
+
+.idx{list-style:none;margin:0;padding:0;border-top:2px solid var(--ink)}
+.idx li button{all:unset;box-sizing:border-box;display:grid;grid-template-columns:1fr auto;gap:2px 12px;width:100%;padding:12px 6px;border-bottom:1px solid var(--rule);cursor:pointer}
+.idx li button:hover,.idx li button[aria-current=true]{background:var(--soft)}
+.idx li button:focus-visible{outline:2px solid var(--teal)}
+.idx .n{font-weight:600}.idx .p{text-align:right;font-weight:600}.idx .c{grid-column:2;text-align:right;font-size:14px}.idx .d{font-size:13px}
+
+table{width:100%;border-collapse:collapse;margin-top:14px}
+th,td{padding:11px 10px;border-bottom:1px solid var(--rule);text-align:right;white-space:nowrap}
+th{font-size:13px;font-weight:500;color:var(--mute);border-bottom:2px solid var(--ink);cursor:pointer;user-select:none}
+th:first-child,td:first-child{text-align:left;white-space:normal}
+tbody tr{cursor:pointer}tbody tr:hover,tbody tr[aria-current=true]{background:var(--soft)}
+td small{display:block;color:var(--mute);font-size:13px}
+.rng{display:flex;align-items:center;gap:8px;justify-content:flex-end}
+.bar{position:relative;width:90px;height:4px;background:var(--rule);border-radius:2px}
+.bar i{position:absolute;top:-4px;width:3px;height:12px;background:var(--teal);border-radius:1px}
+.scroll{overflow-x:auto}
+
+.model{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,4vw,56px);align-items:start}
+@media(max-width:800px){.model{grid-template-columns:minmax(0,1fr)}}
+.meter{position:relative;height:16px;border-radius:8px;margin:18px 0 8px;background:linear-gradient(90deg,var(--down),var(--rule) 50%,var(--up))}
+.meter i{position:absolute;top:-6px;width:4px;height:28px;background:var(--ink);border-radius:2px;transition:left .6s}
+.meter b{position:absolute;left:50%;top:-4px;height:24px;border-left:1px dashed var(--ink);opacity:.5}
+.scale{display:flex;justify-content:space-between;font-size:13px;color:var(--mute)}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:20px 0}
+.stats div{border-top:2px solid var(--ink);padding-top:8px}.stats strong{display:block;font-size:24px;font-weight:600}
+.stats span{font-size:13px;color:var(--mute)}
+.note{background:var(--soft);border-left:3px solid var(--teal);padding:14px 18px;font-size:15px}
+footer{border-top:1px solid var(--rule);font-size:14px;color:var(--mute)}
+@media(max-width:600px){
+  table{font-size:14px}.hide-sm{display:none}.fig{min-height:300px}
+  form.search{width:100%}form.search input{flex:1;width:auto}.stats strong{font-size:20px}}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <div class="brand">Dalal Street Live</div>
+  <div class="status">
+    <span><span class="dot" id="dot"></span><span id="mkt">Checking market…</span></span>
+    <span id="clock"></span>
+    <span id="upd">Loading prices…</span>
+  </div>
+</div></header>
+
+<section class="band"><div class="wrap">
+  <h1 id="headline">Loading the market…</h1>
+  <div class="lede"><span class="big" id="lprice"></span><span id="lchg"></span><span class="mute" id="lnote"></span></div>
+  <div class="grid">
+    <div>
+      <div class="tools">
+        <div class="seg" id="ranges" role="group" aria-label="Chart range"></div>
+        <form class="search" id="search">
+          <label for="q" class="mute" style="position:absolute;left:-9999px">Ticker</label>
+          <input id="q" placeholder="Any NSE stock, e.g. ETERNAL" autocomplete="off" spellcheck="false">
+          <button type="submit">Show</button>
+        </form>
+      </div>
+      <div class="fig" id="fig"><svg id="chart" role="img" aria-label="Price chart"></svg><div class="tip" id="tip"></div><div class="msg" id="cmsg">Loading chart…</div></div>
+    </div>
+    <aside>
+      <h2>Indices</h2>
+      <ul class="idx" id="idx"></ul>
+    </aside>
+  </div>
+</div></section>
+
+<section class="band" style="background:var(--soft)"><div class="wrap">
+  <h2>NIFTY heavyweights</h2>
+  <p class="mute" style="margin:0">Select a row to chart it. Select a column heading to sort.</p>
+  <div class="scroll"><table id="tbl">
+    <thead><tr><th data-k="name">Stock</th><th data-k="price">Price (₹)</th><th data-k="change">Change</th><th data-k="pct">% change</th><th data-k="pos" class="hide-sm">Day range</th><th data-k="volume" class="hide-sm">Volume</th></tr></thead>
+    <tbody></tbody>
+  </table></div>
+</div></section>
+
+<section class="band"><div class="wrap model">
+  <div>
+    <h2 id="mtitle">Next-day outlook</h2>
+    <p class="mute" style="margin:0" id="msub">How likely the model thinks it is that the next close is higher.</p>
+    <div class="meter"><b></b><i id="needle" style="left:50%"></i></div>
+    <div class="scale"><span>Down more likely</span><span>50%</span><span>Up more likely</span></div>
+    <p style="font-size:22px;margin:16px 0 0" id="mres">Pick an index or stock to run the model.</p>
+  </div>
+  <div>
+    <div class="stats" id="mstats"></div>
+    <div class="note" id="mnote">The model is a gradient-boosted classifier trained on 24 technical signals (returns, moving averages, RSI, MACD, volatility). It is retrained each year and tested only on days it has never seen. Daily direction is close to random, so treat its output as a curiosity, not a trading signal. Not investment advice.</div>
+  </div>
+</div></section>
+
+<footer class="band"><div class="wrap">
+  Prices from Yahoo Finance and may be delayed by up to 15 minutes. NSE trading hours are 9:15 to 15:30 IST, Monday to Friday; exchange holidays are not shown. Prices refresh every 30 seconds while this page is open.
+</div></footer>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const inr = new Intl.NumberFormat('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+const f = (v, d = 2) => v == null ? '–' : (d === 2 ? inr.format(v) : Number(v).toFixed(d));
+const sign = v => v == null ? '' : (v > 0 ? '+' : v < 0 ? '−' : '');
+const cls = v => v > 0 ? 'up' : v < 0 ? 'down' : 'mute';
+const vol = v => v == null || v === 0 ? '–' : v >= 1e7 ? (v / 1e7).toFixed(2) + ' Cr' : v >= 1e5 ? (v / 1e5).toFixed(2) + ' L' : inr.format(v).replace('.00', '');
+const prec = t => t.endsWith('=X') ? 4 : 2;
+const RANGES = ['1D', '5D', '1M', '6M', '1Y', '5Y'];
+
+let state = {ticker: '^NSEI', range: '1D', quotes: null, hist: null, sort: {k: null, dir: -1}};
+try { const s = JSON.parse(localStorage.getItem('dsl') || '{}'); if (s.ticker) state.ticker = s.ticker; if (RANGES.includes(s.range)) state.range = s.range; } catch {}
+const save = () => { try { localStorage.setItem('dsl', JSON.stringify({ticker: state.ticker, range: state.range})); } catch {} };
+
+async function api(path) {
+  const r = await fetch(path);
+  let j; try { j = await r.json(); } catch { throw new Error('Server error (' + r.status + ')'); }
+  if (!r.ok) throw new Error(j.error || 'Request failed');
+  return j;
+}
+
+/* ---------- quotes ---------- */
+function findQuote(t) { const q = state.quotes; return q ? [...q.indices, ...q.stocks].find(x => x.ticker === t) : null; }
+
+async function loadQuotes() {
+  try {
+    state.quotes = await api('/api/quotes');
+    const m = state.quotes.market;
+    $('dot').className = 'dot' + (m.open ? ' live' : '');
+    $('mkt').textContent = m.open ? 'Market open' : 'Market closed';
+    $('upd').textContent = 'Updated ' + state.quotes.fetched;
+    renderIndices(); renderTable(); renderLede();
+  } catch (e) { $('upd').textContent = 'Price update failed, retrying'; }
+}
+
+function renderIndices() {
+  $('idx').innerHTML = state.quotes.indices.map(q => `<li><button data-t="${esc(q.ticker)}" aria-current="${q.ticker === state.ticker}">
+    <span class="n">${esc(q.name)}</span><span class="p">${f(q.price, prec(q.ticker))}</span>
+    <span class="d mute">${esc(q.ticker)}</span><span class="c ${cls(q.change)} nowrap">${sign(q.change)}${f(Math.abs(q.change), prec(q.ticker))} (${sign(q.pct)}${f(Math.abs(q.pct))}%)</span></button></li>`).join('');
+}
+
+function renderTable() {
+  let rows = state.quotes.stocks.map(q => ({...q, pos: q.high > q.low ? (q.price - q.low) / (q.high - q.low) : .5}));
+  const {k, dir} = state.sort;
+  if (k) rows.sort((a, b) => (typeof a[k] === 'string' ? a[k].localeCompare(b[k]) : (a[k] ?? -Infinity) - (b[k] ?? -Infinity)) * dir);
+  document.querySelector('#tbl tbody').innerHTML = rows.map(q => `<tr data-t="${esc(q.ticker)}" tabindex="0" aria-current="${q.ticker === state.ticker}">
+    <td>${esc(q.name)}<small>${esc(q.ticker.replace('.NS', ''))}</small></td>
+    <td>${f(q.price)}</td><td class="${cls(q.change)}">${sign(q.change)}${f(Math.abs(q.change))}</td>
+    <td class="${cls(q.pct)}">${sign(q.pct)}${f(Math.abs(q.pct))}%</td>
+    <td class="hide-sm"><span class="rng"><span class="mute">${f(q.low)}</span><span class="bar"><i style="left:calc(${(q.pos * 100).toFixed(1)}% - 1px)"></i></span><span class="mute">${f(q.high)}</span></span></td>
+    <td class="hide-sm">${vol(q.volume)}</td></tr>`).join('');
+}
+
+function renderLede() {
+  const q = findQuote(state.ticker), h = state.hist;
+  const name = q?.name || h?.name || state.ticker;
+  let price = q?.price, chg = q?.change, pct = q?.pct;
+  if (!q && h && h.points.length > 1) {   // searched ticker: derive from chart
+    const p = h.points, ref = h.prev_close ?? p[0][1];
+    price = p[p.length - 1][1]; chg = price - ref; pct = chg / ref * 100;
+  }
+  if (price == null) { $('headline').textContent = name; return; }
+  const word = pct > 0 ? 'is up' : pct < 0 ? 'is down' : 'is flat';
+  const period = q || state.range === '1D' ? 'today' : 'over ' + {'5D': 'five days', '1M': 'the month', '6M': 'six months', '1Y': 'the year', '5Y': 'five years'}[state.range];
+  $('headline').textContent = `${name} ${word}${pct ? ' ' + Math.abs(pct).toFixed(2) + '%' : ''} ${period}`;
+  $('lprice').textContent = (/\.(NS|BO)$/.test(state.ticker) ? '₹' : '') + f(price, prec(state.ticker));
+  $('lchg').className = cls(chg) + ' nowrap';
+  $('lchg').textContent = `${sign(chg)}${f(Math.abs(chg), prec(state.ticker))} (${sign(pct)}${f(Math.abs(pct))}%)`;
+  $('lnote').textContent = q ? 'vs previous close · ' + state.ticker : state.ticker;
+}
+
+/* ---------- chart ---------- */
+$('ranges').innerHTML = RANGES.map(r => `<button type="button" data-r="${r}">${r}</button>`).join('');
+const markRange = () => $('ranges').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.r === state.range));
+
+let histReq = 0;
+async function loadHistory(quiet) {
+  const id = ++histReq;
+  if (!quiet) { $('cmsg').style.display = 'grid'; $('cmsg').className = 'msg'; $('cmsg').textContent = 'Loading chart…'; }
+  try {
+    const h = await api(`/api/history?ticker=${encodeURIComponent(state.ticker)}&range=${state.range}`);
+    if (id !== histReq) return;
+    state.hist = h; state.ticker = h.ticker; save();
+    $('cmsg').style.display = 'none'; draw(); renderLede();
+  } catch (e) {
+    if (id !== histReq) return;
+    state.hist = null; $('chart').innerHTML = '';
+    $('cmsg').style.display = 'grid'; $('cmsg').className = 'msg err'; $('cmsg').textContent = e.message;
+  }
+}
+
+const svg = $('chart'), tip = $('tip');
+let geo = null;
+function draw() {
+  const h = state.hist; if (!h || h.points.length < 2) { svg.innerHTML = ''; return; }
+  const W = svg.clientWidth, H = svg.clientHeight, narrow = W < 520;
+  const P = {l: 8, r: narrow ? 52 : 70, t: 12, b: 28};
+  const pts = h.points, ref = h.prev_close ?? pts[0][1];
+  const ys = pts.map(p => p[1]).concat(h.prev_close != null ? [h.prev_close] : []);
+  let lo = Math.min(...ys), hi = Math.max(...ys); const pad = (hi - lo) * .08 || hi * .01; lo -= pad; hi += pad;
+  const t0 = pts[0][0], t1 = pts[pts.length - 1][0];
+  // Intraday ranges use index spacing so overnight gaps don't stretch the line.
+  const xi = h.intraday ? i => P.l + i / (pts.length - 1) * (W - P.l - P.r) : i => P.l + (pts[i][0] - t0) / (t1 - t0) * (W - P.l - P.r);
+  const y = v => P.t + (hi - v) / (hi - lo) * (H - P.t - P.b);
+  const last = pts[pts.length - 1][1], col = last >= ref ? 'var(--up)' : 'var(--down)';
+  const line = pts.map((p, i) => `${i ? 'L' : 'M'}${xi(i).toFixed(1)},${y(p[1]).toFixed(1)}`).join('');
+  const area = `${line}L${xi(pts.length - 1).toFixed(1)},${H - P.b}L${xi(0).toFixed(1)},${H - P.b}Z`;
+  const dp = prec(h.ticker);
+  let g = '';
+  const nT = narrow ? 3 : 5;
+  for (let k = 0; k <= nT; k++) {
+    const v = lo + (hi - lo) * k / nT, yy = y(v);
+    g += `<line x1="${P.l}" x2="${W - P.r}" y1="${yy}" y2="${yy}" stroke="var(--rule)"/><text x="${W - P.r + 8}" y="${yy + 4}" font-size="12" fill="var(--mute)">${esc(narrow && v >= 1000 ? inr.format(Math.round(v)).replace('.00', '') : f(v, dp))}</text>`;
+  }
+  const fmtX = ts => { const d = new Date(ts); return h.range === '1D' ? d.toLocaleTimeString('en-IN', {hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Kolkata'}) :
+    h.range === '5D' ? d.toLocaleDateString('en-IN', {weekday: 'short', timeZone: 'Asia/Kolkata'}) :
+    d.toLocaleDateString('en-IN', {month: 'short', year: h.range === '5Y' || h.range === '1Y' ? '2-digit' : undefined, day: h.range === '1M' ? 'numeric' : undefined, timeZone: 'Asia/Kolkata'}); };
+  const nX = narrow ? 3 : 6;
+  for (let k = 0; k <= nX; k++) {
+    const i = Math.round(k / nX * (pts.length - 1)), anchor = k === 0 ? 'start' : k === nX ? 'end' : 'middle';
+    g += `<text x="${xi(i)}" y="${H - 8}" font-size="12" fill="var(--mute)" text-anchor="${anchor}">${esc(fmtX(pts[i][0]))}</text>`;
+  }
+  let refLine = '';
+  if (h.prev_close != null) refLine = `<line x1="${P.l}" x2="${W - P.r}" y1="${y(h.prev_close)}" y2="${y(h.prev_close)}" stroke="var(--ink)" stroke-dasharray="4 4" opacity=".55"/>
+    <text x="${P.l + 4}" y="${y(h.prev_close) - 6}" font-size="12" fill="var(--mute)" stroke="var(--bg)" stroke-width="4" paint-order="stroke">Previous close ${esc(f(h.prev_close, dp))}</text>`;
+  svg.innerHTML = `<defs><linearGradient id="ga" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${col}" stop-opacity=".22"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></linearGradient></defs>
+    ${g}<path d="${area}" fill="url(#ga)"/>${refLine}<path d="${line}" fill="none" stroke="${col}" stroke-width="2" stroke-linejoin="round"/>
+    <circle cx="${xi(pts.length - 1)}" cy="${y(last)}" r="4" fill="${col}"/>
+    <g id="hov" style="display:none"><line id="hl" y1="${P.t}" y2="${H - P.b}" stroke="var(--mute)"/><circle id="hc" r="5" fill="var(--bg)" stroke="${col}" stroke-width="2"/></g>`;
+  geo = {xi, y, P, W, n: pts.length};
+}
+
+function hover(ev) {
+  const h = state.hist; if (!h || !geo) return;
+  const r = svg.getBoundingClientRect(), x = ev.clientX - r.left;
+  const frac = Math.min(1, Math.max(0, (x - geo.P.l) / (geo.W - geo.P.l - geo.P.r)));
+  let i = Math.round(frac * (geo.n - 1));
+  if (!h.intraday) { const tt = h.points[0][0] + frac * (h.points[geo.n - 1][0] - h.points[0][0]); i = h.points.reduce((b, p, k) => Math.abs(p[0] - tt) < Math.abs(h.points[b][0] - tt) ? k : b, 0); }
+  const p = h.points[i], px = geo.xi(i), py = geo.y(p[1]);
+  const hov = svg.querySelector('#hov'); hov.style.display = '';
+  svg.querySelector('#hl').setAttribute('x1', px); svg.querySelector('#hl').setAttribute('x2', px);
+  svg.querySelector('#hc').setAttribute('cx', px); svg.querySelector('#hc').setAttribute('cy', py);
+  const d = new Date(p[0]);
+  tip.textContent = `${f(p[1], prec(h.ticker))} · ` + d.toLocaleString('en-IN', h.intraday ? {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Kolkata'} : {day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata'});
+  tip.style.display = 'block';
+  tip.style.left = Math.min(Math.max(0, px - tip.offsetWidth / 2), r.width - tip.offsetWidth) + 'px';
+  tip.style.top = Math.max(0, py - 44) + 'px';
+}
+svg.addEventListener('pointermove', hover);
+svg.addEventListener('pointerleave', () => { tip.style.display = 'none'; const hv = svg.querySelector('#hov'); if (hv) hv.style.display = 'none'; });
+const chartObserver = new ResizeObserver(draw); chartObserver.observe(svg);
+
+/* ---------- model ---------- */
+let predReq = 0;
+async function loadPrediction() {
+  const id = ++predReq, t = state.ticker;
+  $('mtitle').textContent = 'Next-day outlook: ' + (findQuote(t)?.name || t);
+  $('mres').textContent = 'Training and testing the model on this ticker…';
+  $('mres').className = 'mute'; $('mstats').innerHTML = '';
+  try {
+    const m = await api('/api/predict?ticker=' + encodeURIComponent(t));
+    if (id !== predReq) return;
+    $('mtitle').textContent = 'Next-day outlook: ' + m.name;
+    $('needle').style.left = `calc(${(m.p_up * 100).toFixed(1)}% - 2px)`;
+    const p = m.p_up * 100, lean = Math.abs(p - 50) < 2 ? 'a coin flip' : p > 50 ? 'a slight lean up' : 'a slight lean down';
+    $('mres').className = ''; $('mres').textContent = `${p.toFixed(1)}% chance of a higher close after ${m.as_of}: ${lean}.`;
+    const edge = (m.accuracy - m.base_rate) * 100;
+    $('mstats').innerHTML = `<div><strong>${(m.accuracy * 100).toFixed(1)}%</strong><span>Model accuracy, ${esc(m.test_from)} onwards</span></div>
+      <div><strong>${(m.base_rate * 100).toFixed(1)}%</strong><span>Accuracy of always guessing up</span></div>
+      <div><strong class="${edge > 0.5 ? 'up' : edge < -0.5 ? 'down' : ''}">${edge >= 0 ? '+' : '−'}${Math.abs(edge).toFixed(1)} pts</strong><span>Edge over the simple guess</span></div>`;
+  } catch (e) {
+    if (id !== predReq) return;
+    $('needle').style.left = 'calc(50% - 2px)'; $('mres').className = 'err'; $('mres').textContent = e.message;
+  }
+}
+
+/* ---------- interaction ---------- */
+function select(t) {
+  state.ticker = t; save();
+  document.querySelectorAll('[aria-current]').forEach(el => el.setAttribute('aria-current', el.dataset.t === t));
+  renderLede(); loadHistory(); loadPrediction();
+}
+$('idx').addEventListener('click', e => { const b = e.target.closest('button[data-t]'); if (b) select(b.dataset.t); });
+const tb = document.querySelector('#tbl tbody');
+tb.addEventListener('click', e => { const r = e.target.closest('tr[data-t]'); if (r) select(r.dataset.t); });
+tb.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { const r = e.target.closest('tr[data-t]'); if (r) { e.preventDefault(); select(r.dataset.t); } } });
+document.querySelector('#tbl thead').addEventListener('click', e => {
+  const k = e.target.closest('th')?.dataset.k; if (!k || !state.quotes) return;
+  state.sort = {k, dir: state.sort.k === k ? -state.sort.dir : (k === 'name' ? 1 : -1)}; renderTable();
+});
+$('ranges').addEventListener('click', e => { const r = e.target.closest('button')?.dataset.r; if (r) { state.range = r; save(); markRange(); loadHistory(); } });
+$('search').addEventListener('submit', e => {
+  e.preventDefault(); let t = $('q').value.trim().toUpperCase(); if (!t) return;
+  if (!/[.^=]/.test(t)) t += '.NS';
+  if (!/^[\^A-Z0-9.\-=&]{1,20}$/.test(t)) { $('cmsg').style.display = 'grid'; $('cmsg').className = 'msg err'; $('cmsg').textContent = 'That doesn’t look like a ticker.'; return; }
+  $('q').value = ''; select(t);
+});
+
+const tick = () => { $('clock').textContent = new Date().toLocaleTimeString('en-IN', {hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false, timeZone: 'Asia/Kolkata'}) + ' IST'; };
+tick(); setInterval(tick, 1000);
+
+markRange(); loadQuotes(); loadHistory(); loadPrediction();
+setInterval(loadQuotes, 30000);
+setInterval(() => { if (['1D', '5D'].includes(state.range) && state.quotes?.market.open) loadHistory(true); }, 60000);
+}
+</script>
+</body>
+</html>
