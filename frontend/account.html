@@ -273,7 +273,7 @@ async function load() {
   $('bal').textContent = money(u.balance); $('tcr').textContent = money(u.credited); $('tdr').textContent = money(u.debited);
   $('bankline').textContent = u.bank ? `${u.bank.bank} ••••${u.bank.last4} (${u.bank.holder})` : 'No bank linked yet. Link one to withdraw.';
   $('linkbank').textContent = u.bank ? 'Change' : 'Link bank';
-  $('bank').innerHTML = Object.entries(state.bank_groups).map(([g, list]) =>
+  $('bank').innerHTML = state.bank_groups.map(([g, list]) =>
     `<optgroup label="${esc(g)}">${list.map(b => `<option>${esc(b)}</option>`).join('')}</optgroup>`).join('');
   rows = (await api('/api/statement')).rows; drawStatement();
   $('admin').hidden = !u.is_admin;

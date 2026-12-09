@@ -439,7 +439,7 @@ def me():
         "contact": "+91" + user["phone"], "created": user["created"], "last_login": user["last_login"],
         "balance": user["balance"], "credited": cr, "debited": dr, "is_admin": user["email"] in admins(),
         "bank": {"holder": user["bank_holder"], "bank": user["bank_name"], "last4": user["bank_last4"]} if user["bank_name"] else None,
-    }, "payments": payments_config(), "banks": BANKS, "bank_groups": BANK_GROUPS})
+    }, "payments": payments_config(), "banks": BANKS, "bank_groups": list(BANK_GROUPS.items())})  # a list keeps the order
 
 
 @bp.post("/api/bank")
