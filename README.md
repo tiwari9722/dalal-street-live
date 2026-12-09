@@ -58,6 +58,35 @@ scores about 57–59%, so the extra edge is only 1–2 points.
 | `/api/history?ticker=TCS&range=1D` | Chart points; ranges 1D, 5D, 1M, 6M, 1Y, 5Y |
 | `/api/predict?ticker=^NSEI` | Chance of a higher next close, with walk-forward test accuracy; cached 6 h |
 
+## Customer accounts (`/account`)
+
+Sign-up and log-in use a 6-digit PIN, then a one-time code sent by SMS (2-step). Money is added
+through Razorpay (UPI, net banking, cards) and credited only after the server confirms the payment
+with Razorpay. Withdrawals are recorded as "Pending payout". Every debit and credit appears in the
+customer's statement and Excel file; emails in `ADMIN_EMAILS` also see all customers and can
+export them to Excel.
+
+Set-up: copy `.env.example` to `.env` and fill in the keys (`.env` is never uploaded).
+
+| Setting | Where to get it |
+|---|---|
+| `OTP_PROVIDER=console` | Testing: the code is printed in the server window, no SMS |
+| `OTP_PROVIDER=twilio` + `TWILIO_*` | console.twilio.com → Verify → create a service |
+| `OTP_PROVIDER=msg91` + `MSG91_*` | msg91.com → OTP; needs a DLT-registered sender ID and template |
+| `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` | dashboard.razorpay.com → Test mode → API keys (`rzp_test_…`) |
+| `RAZORPAY_WEBHOOK_SECRET` | Razorpay → Webhooks, URL `https://your-site/api/webhooks/razorpay`, events `payment.captured`, `order.paid` (needs a public URL) |
+
+Customer data is stored in `data/app.db`, which is never uploaded to GitHub. Back it up.
+
+| Route | Does |
+|---|---|
+| `POST /api/auth/register`, `/api/auth/login` | Check details or PIN, send the OTP |
+| `POST /api/auth/verify`, `/api/auth/resend`, `/api/auth/logout` | Finish log-in with the code |
+| `GET /api/me`, `/api/statement`, `/api/statement.xlsx` | Account, statement, Excel |
+| `POST /api/bank`, `/api/wallet/order`, `/api/wallet/confirm`, `/api/wallet/withdraw` | Bank, add money, withdraw |
+| `POST /api/webhooks/razorpay` | Razorpay payment notifications |
+| `GET /api/admin/customers`, `/api/admin/customers.xlsx` | Staff only |
+
 ## Notes
 
 - Prices come from Yahoo Finance and can be delayed by up to 15 minutes.
