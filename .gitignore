@@ -5,7 +5,16 @@ output/
 # Never upload secrets
 .env
 .env.*
+!.env.example
 *token*
 *.key
 *.pem
 secrets*
+
+# Never upload customer data
+data/
+*.db
+*.sqlite
+*.sqlite3
+*.db-journal
+*.xlsx
