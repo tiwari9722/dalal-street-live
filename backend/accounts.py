@@ -267,7 +267,7 @@ def login():
         con = connect()
         with con:
             con.execute("UPDATE users SET failed_pins=?, locked_until=? WHERE id=?", (0 if lock else fails, lock, user["id"]))
-        con.close()
+        audit("login_wrong_pin", uid=user["id"], attempt=fails, locked=bool(lock))
         raise wrong
     return start_challenge("login", user["phone"], user_id=user["id"])
 
@@ -334,6 +334,7 @@ def verify():
                 tries = tries["tries"] if tries else OTP_TRIES
                 if tries >= OTP_TRIES:
                     con.execute("DELETE FROM challenges WHERE id=?", (ch["id"],))
+            audit("otp_wrong", uid=ch["user_id"], purpose=ch["purpose"], attempt=tries)
             if tries >= OTP_TRIES:
                 raise Refused("Too many wrong codes. Start again.", 410)
             left = OTP_TRIES - tries
@@ -362,11 +363,14 @@ def verify():
     session.clear()
     session.permanent = True
     session["uid"], session["epoch"] = uid, epoch
+    audit({"register": "signup", "reset": "pin_reset", "login": "login"}[ch["purpose"]], uid=uid)
     return jsonify({"ok": True, "pin_changed": ch["purpose"] == "reset"})
 
 
 @bp.post("/api/auth/logout")
 def logout():
+    if session.get("uid"):
+        audit("logout")
     session.clear()
     return jsonify({"ok": True})
 
@@ -414,7 +418,7 @@ def set_bank(user):
     con = connect()
     with con:
         con.execute("UPDATE users SET bank_holder=?, bank_name=?, bank_last4=? WHERE id=?", (holder, bank, last4, user["id"]))
-    con.close()
+    audit("bank_linked", bank=bank.replace(" ", "_"))
     return jsonify({"ok": True})
 
 
@@ -493,6 +497,7 @@ def credit_payment(order_id, payment_id, user_id=None):
                 con.execute("UPDATE orders SET status='paid', payment_id=? WHERE id=?", (payment_id, order_id))
         finally:
             con.close()
+    audit("payment_credited", uid=order["user_id"], paise=order["amount"], payment=payment_id, method=pay.get("method"))
     return "credited"
 
 
@@ -513,6 +518,7 @@ def confirm_payment(user):
 def razorpay_webhook():
     raw = request.get_data()
     if not webhook_signature_ok(raw, request.headers.get("X-Razorpay-Signature", "")):
+        audit("webhook_bad_signature")
         return jsonify({"error": "bad signature"}), 400
     event = json.loads(raw or b"{}")
     if event.get("event") in ("payment.captured", "order.paid"):
@@ -541,6 +547,7 @@ def withdraw(user):
                                  f"Withdrawal to {user['bank_name']} ••••{user['bank_last4']}", -amount, status="Pending payout")
         finally:
             con.close()
+    audit("withdrawal_requested", paise=amount)
     return jsonify({"balance": bal, "message": "Withdrawal requested. It is marked Pending until the payout is sent."})
 
 
@@ -609,6 +616,7 @@ def statement_xlsx(user):
                ["Wallet balance (₹)", round(user["balance"] / 100, 2)], ["Created", when(time.time())]]
     buf = workbook([("Summary", ["Item", "Value"], summary, [22, 40]),
                     ("Statement", STMT_HEAD, [stmt_row(r) for r in statement_rows(user["id"])], STMT_W)])
+    audit("statement_download")
     return xlsx(buf, f"statement-{datetime.now(IST):%Y-%m-%d}.xlsx")
 
 
@@ -641,6 +649,7 @@ def admin_xlsx(user):
          [20, 28, 16, 20, 14, 14, 16, 16, 12, 18, 18]),
         ("All transactions", ["Customer", "Email"] + STMT_HEAD, [[t["name"], t["email"]] + stmt_row(t) for t in tx],
          [20, 28] + STMT_W)])
+    audit("admin_export_all_customers", customers=len(cs))
     return xlsx(buf, f"all-customers-{datetime.now(IST):%Y-%m-%d}.xlsx")
 
 
