@@ -17,7 +17,6 @@ import json
 import os
 import re
 import secrets
-import sqlite3
 import threading
 import time
 from datetime import datetime, timedelta, timezone
@@ -26,6 +25,7 @@ from functools import wraps
 from flask import Blueprint, abort, jsonify, request, send_file, session
 from werkzeug.security import check_password_hash, generate_password_hash
 
+import db
 from providers import ProviderError, Razorpay, new_code, otp_provider, webhook_signature_ok
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -83,50 +83,7 @@ def admins():
 
 
 # ------------------------------------------------------------------ database
-SCHEMA = """
-CREATE TABLE IF NOT EXISTS users(
-  id INTEGER PRIMARY KEY, name TEXT NOT NULL, email TEXT NOT NULL UNIQUE, phone TEXT NOT NULL UNIQUE,
-  pin_hash TEXT NOT NULL, created INTEGER NOT NULL, last_login INTEGER,
-  failed_pins INTEGER NOT NULL DEFAULT 0, locked_until INTEGER NOT NULL DEFAULT 0,
-  bank_holder TEXT, bank_name TEXT, bank_last4 TEXT, balance INTEGER NOT NULL DEFAULT 0,
-  session_epoch INTEGER NOT NULL DEFAULT 0);
-CREATE TABLE IF NOT EXISTS messages(
-  id INTEGER PRIMARY KEY, at INTEGER NOT NULL, name TEXT NOT NULL, email TEXT NOT NULL, phone TEXT,
-  topic TEXT NOT NULL, body TEXT NOT NULL, user_id INTEGER, ip TEXT, handled INTEGER NOT NULL DEFAULT 0);
-CREATE TABLE IF NOT EXISTS challenges(
-  id TEXT PRIMARY KEY, purpose TEXT NOT NULL, phone TEXT NOT NULL, user_id INTEGER, payload TEXT,
-  code_hash TEXT, expires INTEGER NOT NULL, tries INTEGER NOT NULL DEFAULT 0,
-  sends INTEGER NOT NULL DEFAULT 1, resend_after INTEGER NOT NULL);
-CREATE TABLE IF NOT EXISTS otp_sends(phone TEXT NOT NULL, ip TEXT, at INTEGER NOT NULL);
-CREATE TABLE IF NOT EXISTS ledger(
-  id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id), at INTEGER NOT NULL,
-  kind TEXT NOT NULL, description TEXT NOT NULL, debit INTEGER NOT NULL DEFAULT 0,
-  credit INTEGER NOT NULL DEFAULT 0, balance INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'Completed',
-  ref TEXT UNIQUE);
-CREATE TABLE IF NOT EXISTS orders(
-  id TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id), amount INTEGER NOT NULL,
-  created INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'created', payment_id TEXT);
-CREATE INDEX IF NOT EXISTS ledger_user ON ledger(user_id, id);
-"""
-
-
-def connect():
-    con = sqlite3.connect(os.environ.get("DB_PATH") or os.path.join(data_dir(), "app.db"), timeout=15)
-    con.row_factory = sqlite3.Row
-    con.execute("PRAGMA foreign_keys=ON")
-    return con
-
-
-def init_db():
-    con = connect()
-    con.execute("PRAGMA journal_mode=WAL")
-    con.executescript(SCHEMA)
-    # Add columns that newer versions need to databases made by older versions.
-    cols = {r["name"] for r in con.execute("PRAGMA table_info(users)")}
-    if "session_epoch" not in cols:
-        con.execute("ALTER TABLE users ADD COLUMN session_epoch INTEGER NOT NULL DEFAULT 0")
-    con.commit()
-    con.close()
+connect = db.connect  # SQLite on this PC; PostgreSQL when DATABASE_URL is set (see db.py)
 
 
 def query(sql, args=(), one=False):
@@ -140,8 +97,9 @@ def query(sql, args=(), one=False):
 
 def post_entry(con, uid, kind, description, amount, ref=None, status="Completed"):
     """Change a balance and write the statement line, inside the caller's transaction.
-    amount > 0 is a credit, < 0 a debit (paise)."""
-    bal = con.execute("SELECT balance FROM users WHERE id=?", (uid,)).fetchone()["balance"] + amount
+    amount > 0 is a credit, < 0 a debit (paise). The row lock stops two servers changing one
+    balance at the same moment."""
+    bal = con.execute("SELECT balance FROM users WHERE id=?" + con.lock_row(), (uid,)).fetchone()["balance"] + amount
     if bal < 0:
         raise Refused("Not enough money in your wallet.")
     con.execute("UPDATE users SET balance=? WHERE id=?", (bal, uid))
@@ -236,8 +194,9 @@ def admin_required(fn):
 def send_code(con, challenge_id, phone):
     """Rate-limit, then send (or let the provider send) a code for this challenge."""
     now, ip = int(time.time()), client_ip()
-    recent_phone = con.execute("SELECT COUNT(*) FROM otp_sends WHERE phone=? AND at>?", (phone, now - 3600)).fetchone()[0]
-    recent_ip = con.execute("SELECT COUNT(*) FROM otp_sends WHERE ip=? AND at>?", (ip, now - 3600)).fetchone()[0]
+    con.execute("DELETE FROM otp_sends WHERE at<?", (now - 86400,))
+    recent_phone = con.execute("SELECT COUNT(*) n FROM otp_sends WHERE phone=? AND at>?", (phone, now - 3600)).fetchone()["n"]
+    recent_ip = con.execute("SELECT COUNT(*) n FROM otp_sends WHERE ip=? AND at>?", (ip, now - 3600)).fetchone()["n"]
     if recent_phone >= 6 or recent_ip >= 30:
         raise Refused("Too many codes requested. Try again in an hour.", 429)
     provider = otp_provider()
@@ -385,9 +344,9 @@ def verify():
             if ch["purpose"] == "register":
                 p = json.loads(ch["payload"])
                 try:
-                    uid = con.execute("INSERT INTO users(name, email, phone, pin_hash, created, last_login) "
-                                      "VALUES(?,?,?,?,?,?)", (p["name"], p["email"], ch["phone"], p["pin_hash"], now, now)).lastrowid
-                except sqlite3.IntegrityError:
+                    uid = con.insert("INSERT INTO users(name, email, phone, pin_hash, created, last_login) "
+                                     "VALUES(?,?,?,?,?,?)", (p["name"], p["email"], ch["phone"], p["pin_hash"], now, now))
+                except db.integrity_errors():
                     raise Refused("An account with this email or mobile number already exists. Log in instead.")
             elif ch["purpose"] == "reset":
                 uid = ch["user_id"]
@@ -413,7 +372,8 @@ def logout():
 
 # --------------------------------------------------------------- the account
 def totals(uid):
-    r = query("SELECT COALESCE(SUM(credit),0) cr, COALESCE(SUM(debit),0) dr FROM ledger WHERE user_id=?", (uid,), one=True)
+    r = query("SELECT CAST(COALESCE(SUM(credit),0) AS BIGINT) cr, CAST(COALESCE(SUM(debit),0) AS BIGINT) dr "
+              "FROM ledger WHERE user_id=?", (uid,), one=True)
     return r["cr"], r["dr"]
 
 
@@ -652,7 +612,7 @@ def statement_xlsx(user):
 
 
 def customers():
-    return query("SELECT u.*, COALESCE(SUM(l.credit),0) cr, COALESCE(SUM(l.debit),0) dr, COUNT(l.id) n "
+    return query("SELECT u.*, CAST(COALESCE(SUM(l.credit),0) AS BIGINT) cr, CAST(COALESCE(SUM(l.debit),0) AS BIGINT) dr, COUNT(l.id) n "
                  "FROM users u LEFT JOIN ledger l ON l.user_id=u.id GROUP BY u.id ORDER BY u.id")
 
 
@@ -710,8 +670,8 @@ def contact():
         raise Refused("You've sent several messages in the last hour. Please wait before sending another.", 429)
     con = connect()
     with con:
-        ticket = con.execute("INSERT INTO messages(at, name, email, phone, topic, body, user_id, ip) VALUES(?,?,?,?,?,?,?,?)",
-                             (now, name, email, phone or None, topic, text, user["id"] if user else None, ip)).lastrowid
+        ticket = con.insert("INSERT INTO messages(at, name, email, phone, topic, body, user_id, ip) VALUES(?,?,?,?,?,?,?,?)",
+                            (now, name, email, phone or None, topic, text, user["id"] if user else None, ip))
     con.close()
     return jsonify({"ok": True, "ticket": f"DSL-{ticket:05d}"})
 
@@ -736,7 +696,7 @@ def admin_message_handled(user, mid):
 # ------------------------------------------------------------------- set-up
 def init_app(app):
     load_env()
-    init_db()
+    db.init()
     production = os.environ.get("APP_ENV") == "production"
     app.config.update(SECRET_KEY=secret_key(), SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax",
                       SESSION_COOKIE_SECURE=production, PERMANENT_SESSION_LIFETIME=timedelta(hours=12))

@@ -130,6 +130,9 @@ class Connection:
             return self.raw.execute(self.sql(text) + " RETURNING id", args).fetchone()["id"]
         return self.raw.execute(text, args).lastrowid
 
+    def commit(self):
+        self.raw.commit()
+
     def lock_row(self):
         """Suffix for a SELECT that must hold the row until commit (no-op on SQLite, which locks the file)."""
         return " FOR UPDATE" if self.pg else ""
